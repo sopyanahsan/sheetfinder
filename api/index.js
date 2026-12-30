@@ -1,6 +1,6 @@
-# Vercel serverless entry: every /api/* request is rewritten here by vercel.json and handled by
-# the same Express app used locally (server/app.js), backed by Supabase Postgres via
-# SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (server-side only, never VITE_*).
+// Vercel serverless entry: every /api/* request is rewritten here by vercel.json and handled by
+// the same Express app used locally (server/app.js), backed by Supabase Postgres via
+// SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (server-side only, never VITE_*).
 //
 // The Vercel filesystem is read-only except /tmp and the server cannot see the user's disk:
 //   * local-file status verification reports `unchecked` (see server/verify.js);
