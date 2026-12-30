@@ -2861,6 +2861,10 @@ button:disabled {
   font-weight: 700;
 }
 
+.type-btn.is-static {
+  cursor: default;
+}
+
 .field-input.tag-input {
   display: flex;
   align-items: center;

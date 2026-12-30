@@ -1,10 +1,10 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, CircleAlert, Folder, Link2, LoaderCircle, AlertTriangle, X } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Link2, LoaderCircle, AlertTriangle, X } from 'lucide-react';
 import { ApiError, createSpreadsheet, updateSpreadsheet } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useEscape, useFocusTrap } from '../lib/hooks';
 import { ConfirmDiscardModal } from './ConfirmDiscardModal';
-import type { DraftInput, LocationType, SpreadsheetItem, ToastKind } from '../lib/types';
+import type { DraftInput, SpreadsheetItem, ToastKind } from '../lib/types';
 import {
   EMPTY_FORM,
   formFromItem,
@@ -34,10 +34,13 @@ const FIELD_ORDER: FieldKey[] = ['name', 'job', 'location', 'tags', 'notes'];
 /** Add / Edit modal (480×662): client validation mirrored from the server, tag chips, inline confirmations. */
 export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, onClose, onSaved }: SpreadsheetModalProps) {
   const initialValues: FormValues = useMemo(() => {
-    if (mode === 'edit' && item) return formFromItem(item);
-    return { ...EMPTY_FORM, job: defaultJob ?? '' };
+    // Online-only form: legacy local entries open as links, keeping the old path visible
+    // so the user can replace it with a public URL before saving.
+    if (mode === 'edit' && item) return { ...formFromItem(item), location_type: 'link' };
+    return { ...EMPTY_FORM, location_type: 'link', job: defaultJob ?? '' };
   }, [mode, item, defaultJob]);
   const initialTags = useMemo(() => (mode === 'edit' && item ? item.tags : []), [mode, item]);
+  const legacyLocal = mode === 'edit' && item?.sourceType === 'local';
 
   const [values, setValues] = useState<FormValues>(initialValues);
   const [tags, setTags] = useState<string[]>(initialTags);
@@ -237,17 +240,6 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
     }
   };
 
-  const changeType = (type: LocationType) => {
-    if (type === values.location_type) return;
-    setValues((prev) => ({ ...prev, location_type: type, location: '' }));
-    setErrors((prev) => ({ ...prev, location: undefined }));
-    setDuplicate(null);
-    setMissingConfirm(false);
-    setDupOk(false);
-    setMissingOk(false);
-    setFormError(null);
-  };
-
   const submit = async (flags?: { dup?: boolean; missing?: boolean }) => {
     if (saving) return;
     // A pending tag draft counts as input; validate it before sending.
@@ -275,7 +267,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
     const payload: DraftInput = {
       name: values.name.trim(),
       job: values.job.trim(),
-      location_type: values.location_type,
+      location_type: 'link',
       location: values.location.trim(),
       tags: finalTags,
       notes: values.notes.trim(),
@@ -360,7 +352,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
         tabIndex={-1}
       >
         <h2 className="modal-title" id={titleId}>{isEdit ? 'Edit Spreadsheet' : 'Tambah Spreadsheet'}</h2>
-        <p className="modal-subtitle">Catat lokasi spreadsheet untuk pekerjaan ini.</p>
+        <p className="modal-subtitle">Catat link spreadsheet (Google Drive / cloud publik) untuk pekerjaan ini.</p>
         <button type="button" className="modal-close" onClick={requestClose} aria-label="Tutup formulir" title="Tutup (Esc)">
           <X size={15} strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -450,36 +442,19 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
           </div>
           {errors.job && <p className="field-error" id="sf-job-err" style={{ top: 211 }}>{errors.job}</p>}
 
-          {/* Tipe lokasi */}
+          {/* Tipe lokasi: hanya link online (path lokal tidak bisa dibuka dari aplikasi web) */}
           <span className="field-label" id="sf-type-label" style={{ top: 222 }}>Tipe lokasi</span>
+          <span className="field-helper" style={{ top: 223 }}>Drive / OneDrive / cloud publik</span>
           <div className="type-toggle" role="group" aria-labelledby="sf-type-label">
-            <button
-              type="button"
-              className={`type-btn${values.location_type === 'local' ? ' is-active' : ''}`}
-              aria-pressed={values.location_type === 'local'}
-              onClick={() => changeType('local')}
-            >
-              <Folder size={13} strokeWidth={1.9} aria-hidden="true" />
-              Lokal
-            </button>
-            <button
-              type="button"
-              className={`type-btn${values.location_type === 'link' ? ' is-active' : ''}`}
-              aria-pressed={values.location_type === 'link'}
-              onClick={() => changeType('link')}
-            >
+            <div className="type-btn is-active is-static">
               <Link2 size={13} strokeWidth={1.9} aria-hidden="true" />
-              Link
-            </button>
+              Link Online
+            </div>
           </div>
 
-          {/* Path / URL */}
-          <label className="field-label" htmlFor={locId} style={{ top: 292 }}>
-            {values.location_type === 'local' ? 'Path file' : 'Path file / URL'}
-          </label>
-          <span className="field-helper" style={{ top: 293 }}>
-            {values.location_type === 'local' ? 'Path absolut Windows' : 'URL lengkap (http/https)'}
-          </span>
+          {/* URL */}
+          <label className="field-label" htmlFor={locId} style={{ top: 292 }}>Link spreadsheet</label>
+          <span className="field-helper" style={{ top: 293 }}>URL publik (http/https)</span>
           <input
             ref={locationRef}
             id={locId}
@@ -488,7 +463,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
             type="text"
             value={values.location}
             spellCheck={false}
-            placeholder={values.location_type === 'local' ? 'C:\\Users\\…\\folder\\file.xlsx' : 'https://docs.google.com/spreadsheets/d/…'}
+            placeholder="https://docs.google.com/spreadsheets/d/…"
             aria-invalid={errors.location ? 'true' : undefined}
             aria-describedby={errors.location ? 'sf-location-err' : undefined}
             onChange={(e) => {
@@ -597,7 +572,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
                     }}
                     disabled={saving}
                   >
-                    Ubah path
+                    Ubah link
                   </button>
                   <button ref={confirmRef} type="button" className="slot-btn is-warn" onClick={confirmMissing} disabled={saving}>
                     {saving ? 'Menyimpan…' : 'Tetap simpan'}
@@ -613,7 +588,11 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
               <div className={`modal-callout${isEdit ? ' is-edit' : ''}`}>
                 <Check size={14} strokeWidth={2} className="callout-icon" aria-hidden="true" />
                 <div className="callout-copy">
-                  <p>Setelah disimpan, entri langsung terpilih dan siap dibuka.</p>
+                  <p>
+                    {legacyLocal
+                      ? 'Path lokal tidak bisa dibuka online. Ganti dengan link publik.'
+                      : 'Setelah disimpan, entri langsung terpilih dan siap dibuka.'}
+                  </p>
                   {isEdit && item && (
                     <p className="callout-meta">
                       Dibuat {formatDateTime(item.createdAt)} · Diperbarui {formatDateTime(item.updatedAt)} · Dibuka {item.openCount}×

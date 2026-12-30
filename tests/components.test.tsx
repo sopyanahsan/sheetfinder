@@ -298,24 +298,28 @@ describe('SpreadsheetModal', () => {
     expect(api.createSpreadsheet).not.toHaveBeenCalled();
     expect(screen.getByText('Nama spreadsheet wajib diisi.')).toBeInTheDocument();
     expect(screen.getByText('Pekerjaan / proyek wajib diisi.')).toBeInTheDocument();
-    expect(screen.getByText('Path file wajib diisi.')).toBeInTheDocument();
+    expect(screen.getByText('URL wajib diisi.')).toBeInTheDocument();
     expect(screen.getByLabelText('Nama spreadsheet')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus();
   });
 
-  it('switches between local path and link URL validation', async () => {
+  it('only accepts a public link URL — there is no local path option', async () => {
     const user = userEvent.setup();
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Lokal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Link' })).toBeNull();
+    expect(screen.getByText('Link Online')).toBeInTheDocument();
+
     await user.type(screen.getByLabelText('Nama spreadsheet'), 'Anggaran');
     await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
-    await user.type(screen.getByLabelText('Path file'), 'relatif\\file.xlsx');
+    // A Windows path is rejected in the URL field.
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'C:\\Data\\anggaran.xlsx');
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
-    expect(screen.getByText(/Path lokal harus absolut/)).toBeInTheDocument();
+    expect(screen.getByText('URL harus diawali http:// atau https:// dan valid.')).toBeInTheDocument();
+    expect(api.createSpreadsheet).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Link' }));
-    expect(screen.getByRole('button', { name: 'Link' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText('Path file / URL')).toHaveValue('');
-    await user.type(screen.getByLabelText('Path file / URL'), 'ftp://salah');
+    await user.clear(screen.getByLabelText('Link spreadsheet'));
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'ftp://salah');
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
     expect(screen.getByText('URL harus diawali http:// atau https:// dan valid.')).toBeInTheDocument();
     expect(api.createSpreadsheet).not.toHaveBeenCalled();
@@ -330,8 +334,7 @@ describe('SpreadsheetModal', () => {
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Nama spreadsheet'), '  Rekap Baru  ');
     await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
-    await user.click(screen.getByRole('button', { name: 'Link' }));
-    await user.type(screen.getByLabelText('Path file / URL'), '  https://example.com/sheet  ');
+    await user.type(screen.getByLabelText('Link spreadsheet'), '  https://example.com/sheet  ');
 
     const tagInput = screen.getByLabelText('Tag');
     await user.type(tagInput, 'Anggaran,');
@@ -375,7 +378,7 @@ describe('SpreadsheetModal', () => {
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Nama spreadsheet'), 'Duplikat');
     await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Lain');
-    await user.type(screen.getByLabelText('Path file'), 'C:\\Data\\sama.xlsx');
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'https://example.com/sama');
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
 
     const alert = await screen.findByRole('alert');
@@ -397,7 +400,7 @@ describe('SpreadsheetModal', () => {
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Nama spreadsheet'), 'Duplikat');
     await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Lain');
-    await user.type(screen.getByLabelText('Path file'), 'C:\\Data\\sama.xlsx');
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'https://example.com/sama');
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
     const alert = await screen.findByRole('alert');
     await user.click(within(alert).getByRole('button', { name: 'Batal' }));
@@ -420,14 +423,14 @@ describe('SpreadsheetModal', () => {
     render(<SpreadsheetModal mode="add" jobs={jobs} defaultJob="Manajemen Stok" onClose={vi.fn()} onSaved={vi.fn()} />);
     expect(screen.getByLabelText('Pekerjaan / proyek')).toHaveValue('Manajemen Stok');
     await user.type(screen.getByLabelText('Nama spreadsheet'), 'Belum ada');
-    await user.type(screen.getByLabelText('Path file'), 'D:\\Arsip\\belum.xlsx');
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'https://example.com/belum-ada');
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('File tidak ditemukan di path ini. Tetap simpan walaupun belum ada di disk?');
-    await user.click(screen.getByRole('button', { name: 'Ubah path' }));
+    await user.click(screen.getByRole('button', { name: 'Ubah link' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByLabelText('Path file')).toHaveFocus();
+    expect(screen.getByLabelText('Link spreadsheet')).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
     await user.click(await screen.findByRole('button', { name: 'Tetap simpan' }));
@@ -436,8 +439,8 @@ describe('SpreadsheetModal', () => {
 
   it('edit mode prefills every field, shows created/updated/opens metadata and saves via PUT', async () => {
     const user = userEvent.setup();
-    const item = byId(1);
-    const updated = { ...item, name: 'Rekap Penjualan Q4 (revisi)' };
+    const item = byId(2);
+    const updated = { ...item, name: 'Anggaran Operasional 2027 (revisi)' };
     api.updateSpreadsheet.mockResolvedValue(updated);
     const onSaved = vi.fn();
     const { container } = render(
@@ -446,19 +449,19 @@ describe('SpreadsheetModal', () => {
     expect(screen.getByRole('dialog', { name: 'Edit Spreadsheet' })).toBeInTheDocument();
     expect(screen.getByLabelText('Nama spreadsheet')).toHaveValue(item.name);
     expect(screen.getByLabelText('Pekerjaan / proyek')).toHaveValue(item.job);
-    expect(screen.getByLabelText('Path file')).toHaveValue(item.locationPath);
+    expect(screen.getByLabelText('Link spreadsheet')).toHaveValue(item.locationPath);
     expect(screen.getByLabelText('Catatan')).toHaveValue(item.notes);
     expect([...container.querySelectorAll('.tag-chip-text')].map((t) => t.textContent)).toEqual(item.tags);
-    expect(screen.getByText(/Dibuat .* · Diperbarui .* · Dibuka 7×/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Path file')).toHaveFocus());
+    expect(screen.getByText(/Dibuat .* · Diperbarui .* · Dibuka 5×/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Link spreadsheet')).toHaveFocus());
 
     await user.clear(screen.getByLabelText('Nama spreadsheet'));
-    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Rekap Penjualan Q4 (revisi)');
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Anggaran Operasional 2027 (revisi)');
     await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
-    await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(1, expect.objectContaining({
-      name: 'Rekap Penjualan Q4 (revisi)',
+    await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(2, expect.objectContaining({
+      name: 'Anggaran Operasional 2027 (revisi)',
       job: item.job,
-      location_type: 'local',
+      location_type: 'link',
       location: item.locationPath,
       tags: item.tags,
       notes: item.notes,
@@ -468,13 +471,40 @@ describe('SpreadsheetModal', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated, 'edit'));
   });
 
+  it('legacy local entries must be replaced with a public link before saving', async () => {
+    const user = userEvent.setup();
+    const local = byId(1);
+    const updated = { ...local, sourceType: 'link' as const, locationPath: 'https://example.com/rekap-baru' };
+    api.updateSpreadsheet.mockResolvedValue(updated);
+    const onSaved = vi.fn();
+    render(<SpreadsheetModal mode="edit" item={local} jobs={jobs} focusLocation onClose={vi.fn()} onSaved={onSaved} />);
+    expect(screen.getByText('Path lokal tidak bisa dibuka online. Ganti dengan link publik.')).toBeInTheDocument();
+    const loc = screen.getByLabelText('Link spreadsheet');
+    expect(loc).toHaveValue(local.locationPath);
+    await waitFor(() => expect(loc).toHaveFocus());
+
+    // The old Windows path is rejected as a URL.
+    await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(screen.getByText('URL harus diawali http:// atau https:// dan valid.')).toBeInTheDocument();
+    expect(api.updateSpreadsheet).not.toHaveBeenCalled();
+
+    await user.clear(loc);
+    await user.type(loc, 'https://example.com/rekap-baru');
+    await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(1, expect.objectContaining({
+      location_type: 'link',
+      location: 'https://example.com/rekap-baru',
+    })));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated, 'edit'));
+  });
+
   it('shows a general API error and 404 hint inside the slot', async () => {
     const user = userEvent.setup();
     api.createSpreadsheet.mockRejectedValueOnce(new ApiError('OPEN_FAILED', 'Server sedang sibuk.', 500));
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Nama spreadsheet'), 'A');
     await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'B');
-    await user.type(screen.getByLabelText('Path file'), 'C:\\a.xlsx');
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'https://example.com/a');
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Server sedang sibuk.');
     expect(screen.getByRole('button', { name: 'Simpan Spreadsheet' })).toBeEnabled();
@@ -577,8 +607,8 @@ describe('SpreadsheetModal', () => {
     unmount();
 
     render(<SpreadsheetModal mode="edit" item={item} jobs={jobs} focusLocation onClose={onClose} onSaved={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText('Path file')).toHaveFocus());
-    await user.type(screen.getByLabelText('Path file'), 'x');
+    await waitFor(() => expect(screen.getByLabelText('Link spreadsheet')).toHaveFocus());
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'x');
     await user.keyboard('{Escape}');
     const dialog = await screen.findByRole('alertdialog', { name: 'Tutup formulir?' });
     expect(dialog).toHaveTextContent(`Perubahan pada ${item.name} belum disimpan dan akan hilang kalau formulir ditutup.`);

@@ -29,7 +29,8 @@ export interface FormErrors {
 export const EMPTY_FORM: FormValues = {
   name: '',
   job: '',
-  location_type: 'local',
+  // Online-only form: spreadsheets are always referenced by a public cloud link, never a local path.
+  location_type: 'link',
   location: '',
   tagsInput: '',
   notes: '',
@@ -76,7 +77,7 @@ export function validateForm(values: FormValues): FormErrors {
 
   if (!location) errors.location = values.location_type === 'local' ? 'Path file wajib diisi.' : 'URL wajib diisi.';
   else if (location.length > LIMITS.location) {
-    errors.location = `Path file / URL maksimal ${LIMITS.location} karakter.`;
+    errors.location = `URL maksimal ${LIMITS.location} karakter.`;
   } else {
     // Google Drive / OneDrive links must look like real file share links; local paths must be absolute.
     const err = locationError(values.location_type, location);

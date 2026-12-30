@@ -186,15 +186,17 @@ describe('form validation & tag parsing (client mirror of the server)', () => {
   });
 
   it('validateForm returns Indonesian field errors and no errors for a valid local/link draft', () => {
+    // The add form defaults to a public link (no local path option).
+    expect(EMPTY_FORM.location_type).toBe('link');
     const empty = validateForm(EMPTY_FORM);
     expect(empty).toEqual({
       name: 'Nama spreadsheet wajib diisi.',
       job: 'Pekerjaan / proyek wajib diisi.',
-      location: 'Path file wajib diisi.',
+      location: 'URL wajib diisi.',
     });
     expect(hasErrors(empty)).toBe(true);
 
-    expect(validateForm({ ...EMPTY_FORM, name: 'x'.repeat(121), job: 'y'.repeat(81), notes: 'n'.repeat(1001), location: 'C:\\a.xlsx' })).toEqual({
+    expect(validateForm({ ...EMPTY_FORM, name: 'x'.repeat(121), job: 'y'.repeat(81), notes: 'n'.repeat(1001), location: 'https://example.com/a' })).toEqual({
       name: 'Nama spreadsheet maksimal 120 karakter.',
       job: 'Pekerjaan / proyek maksimal 80 karakter.',
       notes: 'Catatan maksimal 1000 karakter.',
@@ -206,7 +208,7 @@ describe('form validation & tag parsing (client mirror of the server)', () => {
       .toBe('URL harus diawali http:// atau https:// dan valid.');
     expect(validateForm({ ...EMPTY_FORM, name: 'A', job: 'B', location_type: 'link', location: '' }).location).toBe('URL wajib diisi.');
     expect(validateForm({ ...EMPTY_FORM, name: 'A', job: 'B', location_type: 'link', location: `https://example.com/${'x'.repeat(500)}` }).location)
-      .toBe('Path file / URL maksimal 500 karakter.');
+      .toBe('URL maksimal 500 karakter.');
     expect(validateForm({ ...EMPTY_FORM, name: 'A', job: 'B', location_type: 'link', location: 'https://example.com/a' })).toEqual({});
 
     const valid = formFromItem(byId(1));

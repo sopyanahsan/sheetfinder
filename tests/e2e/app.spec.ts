@@ -334,10 +334,11 @@ test.describe('SheetFinder', () => {
     await expect(add.getByLabel('Nama spreadsheet')).toBeFocused();
     await add.getByLabel('Nama spreadsheet').fill('E2E Anggaran');
     await add.getByLabel('Pekerjaan / proyek').fill('Anggaran 2027');
-    // Nama pekerjaan yang sudah lengkap menutup daftar saran sehingga toggle Link tetap bisa diklik.
+    // Formulir hanya menerima link online — tidak ada opsi file lokal.
     await expect(page.locator('#sf-jobs-list')).toHaveCount(0);
-    await add.getByRole('button', { name: 'Link', exact: true }).click();
-    await add.getByLabel('Path file / URL').fill('https://example.com/e2e-anggaran');
+    await expect(add.getByRole('button', { name: 'Lokal' })).toHaveCount(0);
+    await expect(add.getByText('Link Online')).toBeVisible();
+    await add.getByLabel('Link spreadsheet').fill('https://example.com/e2e-anggaran');
     await add.getByLabel('Tag').fill('e2e, anggaran,');
     await expect(add.getByRole('button', { name: 'Hapus tag e2e' })).toBeVisible();
     await expect(add.getByRole('button', { name: 'Hapus tag anggaran' })).toBeVisible();
@@ -361,14 +362,13 @@ test.describe('SheetFinder', () => {
     await add2.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
     await expect(add2.locator('#sf-name-err')).toHaveText('Nama spreadsheet wajib diisi.');
     await expect(add2.locator('#sf-job-err')).toHaveText('Pekerjaan / proyek wajib diisi.');
-    await expect(add2.locator('#sf-location-err')).toHaveText('Path file wajib diisi.');
+    await expect(add2.locator('#sf-location-err')).toHaveText('URL wajib diisi.');
     await expect(add2.getByLabel('Nama spreadsheet')).toBeFocused();
 
     // --- Duplikat lokasi → konfirmasi inline ---
     await add2.getByLabel('Nama spreadsheet').fill('E2E Duplikat');
     await add2.getByLabel('Pekerjaan / proyek').fill('Pekerjaan Lain');
-    await add2.getByRole('button', { name: 'Link', exact: true }).click();
-    await add2.getByLabel('Path file / URL').fill('https://example.com/e2e-anggaran');
+    await add2.getByLabel('Link spreadsheet').fill('https://example.com/e2e-anggaran');
     await add2.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
     const warn = add2.getByRole('alert');
     await expect(warn).toContainText('Sudah tercatat sebagai E2E Anggaran untuk pekerjaan Anggaran 2027.');
@@ -389,7 +389,7 @@ test.describe('SheetFinder', () => {
     await expect(discard).toHaveCount(0);
     await expect(add2).toBeVisible();
     await expect(add2.getByLabel('Nama spreadsheet')).toHaveValue('E2E Duplikat');
-    await expect(add2.getByLabel('Path file / URL')).toHaveValue('https://example.com/e2e-anggaran');
+    await expect(add2.getByLabel('Link spreadsheet')).toHaveValue('https://example.com/e2e-anggaran');
 
     // Escape with the confirmation open dismisses only the confirmation and returns focus to the form.
     await add2.getByRole('button', { name: 'Tutup formulir' }).click();
@@ -443,7 +443,7 @@ test.describe('SheetFinder', () => {
     expect(remaining.some((it) => it.name.startsWith(E2E_PREFIX))).toBe(false);
   });
 
-  test('Perbaiki membuka mode edit dengan fokus di path', async ({ page }) => {
+  test('Perbaiki membuka mode edit dengan fokus di link', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
     await page.getByRole('navigation', { name: 'Tampilan utama' }).getByRole('button', { name: 'Perlu Dicek' }).click();
@@ -451,8 +451,10 @@ test.describe('SheetFinder', () => {
     await card.getByRole('button', { name: /Perbaiki lokasi/ }).click();
     const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
     await expect(edit).toBeVisible();
-    await expect(edit.getByLabel('Path file')).toHaveValue('C:\\Users\\lenovo\\Documents\\Kerja\\HR\\rekap-lembur-november.xlsx');
-    await expect(edit.getByLabel('Path file')).toBeFocused();
+    // Entri lokal lama tetap menampilkan path lamanya agar bisa diganti dengan link publik.
+    await expect(edit.getByLabel('Link spreadsheet')).toHaveValue('C:\\Users\\lenovo\\Documents\\Kerja\\HR\\rekap-lembur-november.xlsx');
+    await expect(edit.getByLabel('Link spreadsheet')).toBeFocused();
+    await expect(edit.getByText('Path lokal tidak bisa dibuka online. Ganti dengan link publik.')).toBeVisible();
     await edit.getByRole('button', { name: 'Batal' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
@@ -828,13 +830,13 @@ test.describe('SheetFinder', () => {
     await page.keyboard.press('Home');
     await expect(selectedName()).toHaveText('Rekap Penjualan Q4');
 
-    // Enter on a missing entry opens the edit modal focused on the path (never launches anything).
+    // Enter on a missing entry opens the edit modal focused on the link field (never launches anything).
     await page.keyboard.press('End');
     await expect(selectedName()).toHaveText('Stok Gudang 2025');
     await page.keyboard.press('Enter');
     const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
     await expect(edit).toBeVisible();
-    await expect(edit.getByLabel('Path file')).toBeFocused();
+    await expect(edit.getByLabel('Link spreadsheet')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -950,8 +952,7 @@ test.describe('SheetFinder', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Nama spreadsheet').fill('E2E Link Validasi');
     await dialog.getByLabel('Pekerjaan / proyek').fill('Anggaran 2027');
-    await dialog.getByRole('button', { name: 'Link', exact: true }).click();
-    const url = dialog.getByLabel('Path file / URL');
+    const url = dialog.getByLabel('Link spreadsheet');
     const err = dialog.locator('#sf-location-err');
 
     // Google Drive tanpa id file → pesan khusus Drive.

@@ -435,8 +435,7 @@ describe('App — entry actions and mutation flows', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Tambah Spreadsheet' });
     await user.type(within(dialog).getByLabelText('Nama spreadsheet'), 'Laporan Baru Q1');
     await user.type(within(dialog).getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
-    await user.click(within(dialog).getByRole('button', { name: 'Link' }));
-    await user.type(within(dialog).getByLabelText('Path file / URL'), 'https://example.com/sheet-q1');
+    await user.type(within(dialog).getByLabelText('Link spreadsheet'), 'https://example.com/sheet-q1');
     await user.type(within(dialog).getByLabelText('Tag'), 'q1{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Simpan Spreadsheet' }));
 
@@ -463,8 +462,7 @@ describe('App — entry actions and mutation flows', () => {
     // The job filter is empty here, so only status hides the new entry (status link).
     await user.type(within(dialog).getByLabelText('Nama spreadsheet'), 'Link Tersembunyi');
     await user.type(within(dialog).getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
-    await user.click(within(dialog).getByRole('button', { name: 'Link' }));
-    await user.type(within(dialog).getByLabelText('Path file / URL'), 'https://example.com/hidden');
+    await user.type(within(dialog).getByLabelText('Link spreadsheet'), 'https://example.com/hidden');
     await user.click(within(dialog).getByRole('button', { name: 'Simpan Spreadsheet' }));
 
     await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(12));
@@ -478,15 +476,16 @@ describe('App — entry actions and mutation flows', () => {
     const missingCard = document.querySelector('.card[data-id="10"]') as HTMLElement;
     await user.click(within(missingCard).getByRole('button', { name: /Perbaiki lokasi/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit Spreadsheet' });
-    const loc = within(dialog).getByLabelText('Path file');
+    const loc = within(dialog).getByLabelText('Link spreadsheet');
     await waitFor(() => expect(loc).toHaveFocus());
+    // Legacy local entries are converted to a public link when repaired.
     await user.clear(loc);
-    await user.type(loc, 'C:\\Data\\Kerja\\rekap-lembur-baru.xlsx');
+    await user.type(loc, 'https://example.com/rekap-lembur-baru');
     await user.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }));
 
     expect(await screen.findByText('Perubahan disimpan')).toBeInTheDocument();
     expect(backend.calls.update[0]).toMatchObject([10, {
-      name: 'Rekap Lembur November', location: 'C:\\Data\\Kerja\\rekap-lembur-baru.xlsx',
+      name: 'Rekap Lembur November', location_type: 'link', location: 'https://example.com/rekap-lembur-baru',
     }]);
     // Backend mock keeps status missing; entry stays selected in place.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
