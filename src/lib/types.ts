@@ -1,0 +1,125 @@
+export type ViewId = 'all' | 'local' | 'link' | 'frequent' | 'attention';
+export type TabId = 'all' | 'verified' | 'missing';
+export type SortId = 'last_opened' | 'name' | 'job' | 'created';
+export type LocationType = 'local' | 'link';
+export type LocationStatus = 'ok' | 'link' | 'unchecked' | 'missing';
+export type LayoutMode = 'grid' | 'list';
+export type ToastKind = 'success' | 'error' | 'info';
+export type DrawerSection = 'activity' | 'data' | 'about';
+
+/** Public API shape (camelCase) returned by every /api/spreadsheets* route. */
+export interface SpreadsheetItem {
+  id: number;
+  name: string;
+  job: string;
+  sourceType: LocationType;
+  locationPath: string;
+  /** Google Drive / Sheets file id for Drive links; null for local files and other links. */
+  driveFileId: string | null;
+  tags: string[];
+  notes: string;
+  locationStatus: LocationStatus;
+  fileExt: string;
+  completeness: number;
+  openCount: number;
+  lastOpenedAt: string | null;
+  lastVerifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A managed job / project in the catalog (including ones no spreadsheet uses yet). */
+export interface Job {
+  id: number;
+  name: string;
+  createdAt: string;
+  count: number;
+}
+
+export interface JobRenameResult {
+  job: Job;
+  /** How many spreadsheets were moved to the new name. */
+  updated: number;
+}
+
+export interface Meta {
+  total: number;
+  local: number;
+  link: number;
+  healthy: number;
+  missing: number;
+  unchecked: number;
+  jobs: string[];
+  tags: string[];
+  lastVerifiedAt: string | null;
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; details?: Record<string, unknown> };
+  item?: SpreadsheetItem;
+}
+
+/** Result of a failed API call; `status` is 0 when the server could not be reached. */
+export interface ApiFailure {
+  code: string;
+  message: string;
+  status: number;
+  details: Record<string, unknown>;
+  item?: SpreadsheetItem;
+}
+
+export interface WorkspaceInfo {
+  workspaceId: string;
+  createdAt: string;
+}
+
+/** Request body for POST/PATCH /api/spreadsheets (camelCase, mirrors the response). */
+export interface SpreadsheetInput {
+  name: string;
+  job: string;
+  sourceType: LocationType;
+  locationPath: string;
+  tags: string[];
+  notes: string;
+  allowDuplicate?: boolean;
+  allowMissing?: boolean;
+}
+
+/** Form state inside SpreadsheetModal (snake_case field names are local to the form only). */
+export interface DraftInput {
+  name: string;
+  job: string;
+  location_type: LocationType;
+  location: string;
+  tags: string[];
+  notes: string;
+  allow_duplicate?: boolean;
+  allow_missing?: boolean;
+}
+
+export interface ToastMessage {
+  id: number;
+  kind: ToastKind;
+  text: string;
+}
+
+export interface FilterState {
+  query: string;
+  job: string;
+  status: '' | LocationStatus;
+  tag: string;
+}
+
+export interface CriteriaStep {
+  key: 'name' | 'job' | 'location' | 'tag' | 'notes';
+  label: string;
+  state: 'done' | 'error' | 'todo';
+}
+
+export interface BackupFile {
+  app?: string;
+  version?: number;
+  exported_at?: string;
+  items?: unknown[];
+  [key: string]: unknown;
+}

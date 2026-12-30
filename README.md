@@ -1,0 +1,264 @@
+# SheetFinder
+
+Katalog spreadsheet kerja — file lokal Windows atau link online — untuk mencatat nama, pekerjaan/proyek, lokasi, kelengkapan data, dan membukanya langsung dari satu layar. Data disimpan di **Supabase Postgres** per workspace tanpa akun: kunjungan pertama otomatis membuat workspace (UUID tersimpan di browser), dan perangkat lain yang membuka link workspace yang sama melihat data yang sama. Backend berjalan lokal di Windows maupun sebagai fungsi serverless di Vercel.
+
+Antarmuka berbahasa Indonesia dan memakai ulang bahasa visual gelap layar penuh + aksen lime dari [`salesforce_financial_dashboard`](https://github.com/LALUARIFTA/salesforce_financial_dashboard) (MIT). Seluruh font, ikon, dan aset di-bundle lokal — tidak ada permintaan ke CDN atau layanan luar.
+
+## Fitur
+
+- **Layar penuh & responsif**: seluruh antarmuka mengisi viewport browser (tanpa bingkai tablet atau panggung berskala tetap). Baris KPI + Kesiapan, filter, dan panel daftar melebar mengikuti jendela; panel daftar menggulir di dalam layar, dan pada jendela sempit/pendek halaman beralih ke gulir biasa tanpa ada kontrol yang bertumpuk.
+- **Satu layar, lima view**: Semua, Lokal, Link, Sering Dibuka, Perlu Dicek — masing-masing dengan label KPI, ring kesiapan, dan tab notch sendiri.
+- **Grid / List**: panel daftar penuh dengan toggle tampilan (pilihan disimpan di `localStorage`). Setiap kartu/baris menampilkan badge tipe, nama, pekerjaan, status lokasi, lokasi ringkas, tag, 5 pip kelengkapan (`n/5`), terakhir dibuka / jumlah dibuka, dan tombol aksi. Di mode Grid kartu selebar 282px tersusun rapi dan baris terakhir yang tidak penuh selalu rata tengah, jadi tidak ada "slot kosong" yang membuat tampilan timpang.
+- **Pencarian & filter**: cari nama/pekerjaan/tag/path, dropdown pekerjaan/status/tag berdesain SheetFinder (bukan popup bawaan browser) dengan navigasi keyboard penuh dan tombol kelola di samping filter pekerjaan, tab notch Semua / Terverifikasi / File Hilang, empat urutan (Terakhir dibuka, Nama A–Z, Pekerjaan A–Z, Terbaru ditambahkan), plus reset filter.
+- **Kelola pekerjaan / proyek**: tombol roda gigi di samping dropdown pekerjaan membuka dialog **Kelola Pekerjaan** — tambah pekerjaan baru, ganti nama inline (Enter simpan, Esc batal), dan hapus. Pekerjaan yang masih dipakai spreadsheet wajib dipindahkan dulu ke pekerjaan tujuan sebelum dihapus; spreadsheet-nya tidak ikut terhapus. Nama unik tanpa membedakan huruf besar/kecil, dan perubahan langsung berlaku di filter, formulir, KPI, serta saran isian pekerjaan.
+- **Aksi**: Buka (file lokal lewat aplikasi default Windows / link di tab baru), Perbaiki untuk file hilang (modal edit fokus ke path), Salin lokasi, Edit, Hapus dengan konfirmasi. Klik ganda kartu/baris juga membuka.
+- **Konfirmasi di dalam UI** (tanpa dialog bawaan browser): hapus entri, hapus pekerjaan (termasuk pilihan "Pindahkan ke" bila masih dipakai), reset workspace, impor backup, dan menutup formulir tambah/edit yang masih punya perubahan belum disimpan ("Tutup formulir?" dengan pilihan "Kembali mengedit" / "Buang perubahan").
+- **Workspace tanpa akun**: kunjungan pertama memanggil `POST /api/workspace/init` dan menyimpan UUID workspace di `localStorage` (`sheetfinder.workspace.v1`); setiap panggilan API membawa header `X-Workspace-Id`. Tombol **Salin Link Workspace** menyalin `/?w=<uuid>` untuk membuka workspace yang sama di browser/perangkat lain (toast "Workspace dari link diterapkan" saat link dibuka). Tombol **Reset workspace** di kanan atas (dengan `role="alertdialog"`) melupakan workspace ini di browser lalu membuat workspace baru yang kosong — data workspace lama tidak dihapus dan tetap bisa dibuka lewat link lamanya.
+- **Validasi link Google Drive / OneDrive**: URL Google Sheets/Docs/Slides/Drive harus memuat id file yang dikenali (selain form/folder), dan tautan OneDrive/SharePoint harus punya path atau parameter — selain itu formulir menampilkan pesan khusus (mis. "Link Google Drive tidak dikenali…"), bukan sekadar "URL tidak valid".
+- **Verifikasi lokasi**: tombol "Cek lokasi" memeriksa ulang semua file lokal di disk dan memperbarui statusnya.
+- **Kesiapan Koleksi**: `round(Σ kriteria terpenuhi / (5 × N) × 100)` dengan lima kriteria — Nama, Pekerjaan, Lokasi valid (file lokal ada, atau link `http(s)` valid), minimal satu Tag, Catatan tidak kosong. Ambang: lime ≥ 80 (Sehat), amber 50–79 (Perlu perhatian), merah < 50 (Kritis), abu "Belum ada data" bila kosong. Meter 20 sel memproporsikan status lokasi pada dataset terfilter.
+- **Data & backup**: ekspor CSV dataset terfilter, ekspor JSON seluruh koleksi, impor JSON mode merge (tidak pernah menimpa atau menghapus).
+- **Widget gerak** (OdometerNumber, ProgressRing, SegmentedMeter, CompletenessPips, pill nav) hanya dipicu perubahan nilai — tanpa loop; `prefers-reduced-motion` langsung menampilkan nilai akhir.
+- **Formulir Tambah/Edit**: bidang "Pekerjaan / proyek" punya daftar saran kustom (bukan `<datalist>` bawaan) yang terbuka lewat klik, tombol chevron, atau panah; mengetik sebagian menyaring saran, sedangkan nama yang sudah persis ada atau nama baru menutup daftar agar tidak menutupi "Tipe lokasi". `Enter` memilih saran tersorot saat daftar terbuka, dan `Esc` pertama hanya menutup daftar saran (modal tetap terbuka).
+- **Pintasan keyboard**: `N` tambah, `/` atau `Ctrl+F` fokus pencarian, panah/`Home`/`End` pindah pilihan, `Enter` buka entri terpilih (atau Perbaiki bila hilang), `Esc` tutup daftar saran/dropdown/modal/drawer atau bersihkan pencarian, `?` buka panel Tentang.
+
+## Prasyarat
+
+- **Node.js ≥ 22.18** (dikembangkan dan diuji di Node 26.14). Server berbagi aturan validasi link dengan frontend (`server/link.js` me-re-export `src/lib/link.ts`), jadi Node harus bisa memuat file `.ts` (type stripping bawaan). Tidak ada modul native yang perlu dikompilasi: Postgres lokal untuk pengembangan/pengujian memakai PGlite (WebAssembly), sedangkan produksi memakai `@supabase/supabase-js`.
+- **Windows 10/11** untuk fitur "Buka" file lokal dan "Tampilkan di Explorer" (memakai `powershell.exe` `Start-Process -LiteralPath` dan `explorer.exe /select,`). Server dan UI dapat berjalan di OS lain, tetapi jalur peluncuran di luar Windows belum diuji; di Vercel (tanpa akses disk) file lokal tidak bisa diverifikasi maupun diluncurkan dari server.
+- **Akun Supabase** (gratis) untuk produksi/Vercel. Tanpa kredensial Supabase, `npm run dev`/`npm start`/`npm run seed`/tes memakai PGlite lokal.
+- Browser modern (Chrome/Edge/Firefox) — belum diuji di Safari.
+
+## Menjalankan
+
+```powershell
+npm install
+Copy-Item .env.example .env   # opsional; isi SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY untuk memakai Supabase
+npm run seed                  # mengisi 11 entri contoh ke workspace lokal (PGlite) bila masih kosong
+npm run dev                   # server API :3000 (watch) + Vite :5173
+```
+
+Buka `http://localhost:5173` saat pengembangan. Untuk mode produksi lokal:
+
+```powershell
+npm run build     # menulis dist/ (frontend)
+npm start         # http://127.0.0.1:3000 — API + dist/ dari satu proses Express
+```
+
+Server lokal hanya mengikat `127.0.0.1` (tidak dapat diakses dari jaringan lain). `server/index.js` membaca `.env` di akar proyek bila ada; variabel lingkungan asli (dari shell) selalu menang. Vite membaca `VITE_*` dari `.env` saat `npm run dev`/`npm run build`.
+
+### Penyimpanan: Supabase atau PGlite lokal
+
+| Kondisi | Database | Keterangan |
+| --- | --- | --- |
+| `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` terisi | **Supabase Postgres** | Dipakai `server/index.js` dan `api/index.js` (Vercel) lewat `@supabase/supabase-js` dengan service role key — hanya di server. |
+| Keduanya kosong | **PGlite lokal** (`data/pglite/`) | Postgres in-process di balik host kecil yang kompatibel dengan PostgREST (`server/local-supabase.js`); migrasi `supabase/migrations/001_sheetfinder.sql` yang sama dijalankan otomatis. Untuk `npm run dev`, `npm start`, `npm run seed`, dan tes. |
+| `api/index.js` di Vercel tanpa env Supabase | — | `/api/*` menjawab `503 SUPABASE_NOT_CONFIGURED` (tidak pernah memakai PGlite di Vercel). |
+
+Data workspace **tidak** otomatis pindah dari PGlite lokal ke Supabase. Untuk memindahkan katalog: buka aplikasi lokal → drawer **Data & Backup** → **Ekspor JSON**, lalu di aplikasi yang memakai Supabase buka workspace tujuan → **Impor JSON** (mode merge).
+
+### Menyiapkan Supabase
+
+1. Buat project di [supabase.com](https://supabase.com) (region terdekat, mis. Singapore).
+2. Buka **SQL Editor** → tempel seluruh isi [`supabase/migrations/001_sheetfinder.sql`](supabase/migrations/001_sheetfinder.sql) → **Run** (idempoten; membuat tabel `workspaces`, `spreadsheets`, `jobs`, indeks, trigger `updated_at`, RLS tanpa policy, dan RPC `SECURITY DEFINER` yang dibatasi per `p_workspace_id`).
+3. Buka **Project Settings → API**: salin **Project URL** ke `SUPABASE_URL` dan **`service_role` secret** ke `SUPABASE_SERVICE_ROLE_KEY` (di `.env` lokal atau di Environment Variables Vercel).
+4. Jalankan `npm run dev` — log server menampilkan `Database: Supabase (https://…)`.
+
+> `SUPABASE_SERVICE_ROLE_KEY` melewati RLS dan hanya boleh ada di server. Jangan pernah memberinya awalan `VITE_` atau menaruhnya di kode frontend; `vite.config.ts` membatasi `envPrefix` ke `VITE_` sehingga kunci server tidak ikut ter-bundle.
+
+### Deploy ke Vercel
+
+1. Import repositori ini di Vercel (framework Vite terdeteksi otomatis; `vercel.json` menetapkan `buildCommand: npm run build`, `outputDirectory: dist`, dan rewrite `/api/*` → `api/index.js`).
+2. Tambahkan Environment Variables untuk Production/Preview:
+   - `SUPABASE_URL` — Project URL Supabase.
+   - `SUPABASE_SERVICE_ROLE_KEY` — service role secret (server-side saja).
+   - `VITE_API_URL` — opsional; kosongkan agar frontend memanggil `/api` di origin yang sama (disarankan). Isi hanya bila API berada di origin lain, mis. `https://api.contoh.com`.
+   - `VITE_APP_URL` — opsional; URL publik aplikasi (mis. `https://sheetfinder.vercel.app`) yang dipakai tombol **Salin Link Workspace**. Bila kosong dipakai `window.location.origin`.
+3. Deploy. Semua route API (`/api/workspace/init`, `/api/spreadsheets…`, `/api/jobs…`, `/api/verify`, `/api/export`, `/api/import`, `/api/health`) dilayani Express yang sama lewat `api/index.js` (`maxDuration` 30 dtk di `vercel.json`).
+
+Batasan di Vercel (server tidak dapat melihat disk pengguna dan filesystem read-only):
+
+- Status file lokal selalu `unchecked` (termasuk setelah **Cek lokasi**); **Buka** untuk file lokal mengembalikan path (`serverOpen: false`) tanpa meluncurkan aplikasi, dan pengguna membuka/menyalin path itu sendiri.
+- **Tampilkan di Explorer** (`/reveal`) menjawab `501 NOT_SUPPORTED`.
+- Link online (Google Drive/Sheets/OneDrive) tetap dibuka di tab baru seperti biasa; semua data katalog, pekerjaan, ekspor/impor, dan workspace berjalan normal.
+
+### Konfigurasi (variabel lingkungan)
+
+| Variabel | Bawaan | Keterangan |
+| --- | --- | --- |
+| `SUPABASE_URL` | — | Project URL Supabase (server-side). |
+| `SUPABASE_SERVICE_ROLE_KEY` | — | Service role secret Supabase (server-side; jangan pernah `VITE_*`). |
+| `VITE_API_URL` | `/api` | Basis URL API untuk frontend (tanpa garis miring akhir). Kosongkan untuk origin yang sama. |
+| `VITE_APP_URL` | `window.location.origin` | Basis URL publik untuk tautan `?w=<uuid>` dari tombol Salin Link Workspace. |
+| `PORT` | `3000` | Port HTTP server lokal. |
+| `HOST` | `127.0.0.1` | Alamat bind server lokal. |
+| `SHEETFINDER_DATA_DIR` | `data/pglite` | Folder database PGlite lokal (dipakai hanya saat env Supabase kosong). |
+| `SHEETFINDER_STATIC_DIR` | `dist` | Folder hasil `npm run build` yang disajikan server lokal. |
+
+Contoh PowerShell: `$env:PORT=3001; npm start`. Lihat [`.env.example`](.env.example) untuk daftar yang sama.
+
+### Workspace (mode tanpa akun)
+
+- **Kunjungan pertama**: belum ada id di `localStorage` → frontend memanggil `POST /api/workspace/init` (tanpa header) → `201 { workspaceId, createdAt }` → id disimpan di `sheetfinder.workspace.v1` sebagai `{ id, createdAt }`.
+- **Panggilan berikutnya**: semua route selain `GET /api/health` dan `POST /api/workspace/init` wajib membawa header `X-Workspace-Id: <uuid>`. Header hilang → `400 MISSING_WORKSPACE`; format bukan UUID → `400 INVALID_WORKSPACE`. Nilai `workspace_id`/`workspaceId` di body atau query selalu diabaikan. UUID valid yang belum pernah terdaftar otomatis dibuatkan baris workspace saat pertama diakses (`repo.createWorkspace`).
+- **Link workspace**: `https://<app>/?w=<uuid>` — saat dibuka, browser berpindah ke workspace itu, parameter `w` dibersihkan dari address bar, lalu muncul toast "Workspace dari link diterapkan". Nilai `?w=` yang bukan UUID diabaikan.
+- **Reset workspace**: menghapus id dari `localStorage` lalu memanggil `/api/workspace/init` untuk workspace baru yang kosong. Data workspace lama tetap di database dan dapat dibuka kembali lewat link lamanya. Workspace tidak punya kata sandi — siapa pun yang tahu UUID-nya dapat membuka datanya, jadi perlakukan link workspace seperti tautan berbagi rahasia.
+- Tabel `workspaces` dapat dihapus manual di Supabase; `spreadsheets` dan `jobs` ikut terhapus lewat `ON DELETE CASCADE`.
+
+## Data contoh (`npm run seed`)
+
+- `npm run seed` — mengisi 11 entri contoh ke workspace lokal `00000000-0000-4000-8000-000000000000` di PGlite (`data/pglite`) hanya bila workspace itu masih kosong. Untuk melihatnya di browser, buka `http://localhost:5173/?w=00000000-0000-4000-8000-000000000000`.
+- `npm run seed -- --force` — mengganti **seluruh** isi workspace tersebut dengan 11 entri contoh.
+- `npm run seed -- --data <dir> [--workspace <uuid>] [--force]` — memakai database PGlite lain dan/atau workspace lain (dipakai server e2e dengan `tests/.tmp-e2e/pglite`).
+- Seed hanya menulis ke PGlite lokal (tidak pernah menghapus atau mengubah tabel di Supabase). Untuk mengisi Supabase dengan data contoh, ekspor JSON dari aplikasi lokal lalu impor di aplikasi yang memakai Supabase.
+
+Seed juga membuat 5 file `.xlsx` contoh untuk entri lokal berstatus `ok` (agar "Cek lokasi" menemukannya di disk):
+
+- `C:\Users\lenovo\Documents\Kerja\Penjualan\rekap-penjualan-q4.xlsx`
+- `C:\Users\lenovo\Documents\Kerja\Keuangan\rekap-biaya-perjalanan.xlsx`
+- `C:\Users\lenovo\Documents\Kerja\Penjualan\target-vs-realisasi.xlsx`
+- `C:\Users\lenovo\Documents\Kerja\HR\absensi-karyawan-desember.xlsx`
+- `C:\Users\lenovo\Documents\Kerja\Gudang\stok-opname-oktober.xlsx`
+
+Dua entri sengaja dibuat **tidak ada** di disk (status `missing`) sehingga view Perlu Dicek menampilkan 2 file hilang:
+
+- `C:\Users\lenovo\Documents\Kerja\HR\rekap-lembur-november.xlsx`
+- `D:\Arsip\Stok\stok-gudang-2025.xlsx`
+
+> Fixture memakai path absolut dengan nama pengguna `lenovo` (sesuai mesin pengembangan). Di mesin dengan nama pengguna lain, sesuaikan path di `scripts/design/data.mjs` sebelum menjalankan seed, atau tambahkan/ubah entri lewat aplikasi. Seed tidak pernah menghapus file asli di disk.
+
+| # | Nama | Pekerjaan | Tipe | Status | Dibuka |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Rekap Penjualan Q4 | Laporan Penjualan Q4 | lokal XLSX | ok | 7× |
+| 2 | Anggaran Operasional 2027 | Anggaran 2027 | link Google Sheets | link | 5× |
+| 3 | Rekap Biaya Perjalanan | Reimbursement | lokal XLSX | ok | 2× |
+| 4 | Rencana Capex 2027 | Anggaran 2027 | link Google Sheets | link | 1× |
+| 5 | Target vs Realisasi | Laporan Penjualan Q4 | lokal XLSX | ok | 3× |
+| 6 | Checklist Onboarding | Administrasi HR | link Google Sheets | link | 2× |
+| 7 | Absensi Karyawan Desember | Administrasi HR | lokal XLSX | ok | 4× |
+| 8 | Produksi Bulanan | Produksi & HPP | link (OneDrive) | link | 1× |
+| 9 | Stok Opname Oktober | Manajemen Stok | lokal XLSX | ok | 1× |
+| 10 | Rekap Lembur November | Administrasi HR | lokal XLSX | missing | 0× |
+| 11 | Stok Gudang 2025 | Manajemen Stok | lokal XLSX | missing | 0× |
+
+Angka yang dihasilkan fixture: Semua 11/7/4 · kesiapan 91% · tab 11/9/2; Lokal 7/5/2 · 89%; Link 4/3/1 · 95%; Sering Dibuka 9 entri / 26 buka / 2,9× · 96%; Perlu Dicek 2 file hilang / 2 pekerjaan terdampak · 70% (amber).
+
+## Aturan tampilan & perhitungan
+
+- **Tab notch** dihitung dari dataset setelah view + pencarian + dropdown, sebelum filter notch itu sendiri. `Semua` = jumlah dataset; `Terverifikasi` = status `ok` atau `link`; `File Hilang` = status `missing`. View Perlu Dicek terbuka pada tab "File Hilang".
+- **Badge filter aktif** hanya menghitung pencarian + dropdown pekerjaan/status/tag (bukan view, sort, atau tab notch).
+- **Urutan bawaan**: Terakhir dibuka (terbaru dulu; yang belum pernah dibuka di bawah; lalu nama A–Z). **Sering Dibuka** terkunci pada `open_count` menurun lalu terakhir dibuka, maksimal 10 entri.
+- **Label KPI per view**:
+
+| View | KPI 1 | KPI 2 | KPI 3 |
+| --- | --- | --- | --- |
+| Semua | Total Spreadsheet | File Lokal | Link Online |
+| Lokal | Total Lokal | Terverifikasi | File Hilang |
+| Link | Total Link | Google Sheets | Link Lainnya |
+| Sering Dibuka | Ditampilkan (maks 10) | Total Dibuka | Rata-rata Dibuka |
+| Perlu Dicek | File Hilang | Pekerjaan Terdampak | Total Spreadsheet |
+
+- **Label status**: `Terverifikasi` (ok), `Link` (link), `File hilang` (missing), `Belum dicek` (unchecked, mis. hasil impor yang belum diverifikasi).
+- **Lokasi ringkas** hanya untuk tampilan; nilai penuh yang disimpan, disalin tombol Salin, dan diekspor.
+
+## Mengelola pekerjaan / proyek
+
+- **Sumber daftar pekerjaan**: tabel `jobs` (`id`, `name` unik tanpa membedakan huruf besar/kecil, `created_at`, `workspace_id`). Menambah/mengubah spreadsheet dengan nama pekerjaan baru juga mendaftarkannya lewat RPC atomik. Daftar di UI selalu memuat pekerjaan terkelola beserta jumlah pemakaiannya.
+- **Ganti nama**: satu RPC atomik memperbarui `jobs.name` dan semua baris `spreadsheets.job` di workspace yang memakai nama lama, sehingga filter yang sedang aktif ikut menunjuk nama baru. Mengganti hanya huruf besar/kecil diperbolehkan.
+- **Hapus**: pekerjaan yang tidak dipakai langsung dihapus. Bila masih dipakai, dialog konfirmasi meminta pekerjaan tujuan (`Pindahkan ke`); semua spreadsheet dipindahkan ke tujuan lalu pekerjaan dihapus. Tanpa tujuan lain, tombol hapus dinonaktifkan dan pengguna diminta menambah pekerjaan dulu.
+- **API** (semua wajib header `X-Workspace-Id`): `GET /api/jobs` → `{ jobs: [{ id, name, createdAt, count }] }`; `POST /api/jobs` `{ name }` (201); `PUT /api/jobs/:id` `{ name }` → `{ job, updated }`; `DELETE /api/jobs/:id?moveTo=<nama>` (alias `?move_to=`) → `{ ok, moved }`. Kode galat: 409 `DUPLICATE_JOB`, 409 `JOB_IN_USE`, 404 `NOT_FOUND` / `MOVE_TARGET_NOT_FOUND`, 422 `VALIDATION_ERROR` / `INVALID_MOVE_TARGET`.
+
+## Data & backup
+
+- **Supabase Postgres** — skema di `supabase/migrations/001_sheetfinder.sql` (tabel `workspaces`, `spreadsheets`, `jobs`, RLS aktif tanpa policy, RPC atomik `sf_*`). Di pengembangan/tes tanpa env Supabase, skema yang sama berjalan di PGlite (`data/pglite/`). File asli di disk/link tidak pernah diubah atau dihapus oleh aplikasi — menghapus entri hanya menghapus catatannya, dan menghapus pekerjaan tidak pernah menghapus spreadsheet.
+- **Ekspor CSV** (ikon unduh di header panel): dataset yang sedang terfilter, lengkap dengan lokasi penuh.
+- **Ekspor JSON** (drawer → Data & Backup): `{ app: "sheetfinder", version: 1, exported_at, items: [...], jobs: [nama, ...] }` — termasuk pekerjaan yang belum dipakai — tanpa `id` database. Isi `items` tetap memakai nama field snake_case (`source_type`, `location_path`, `open_count`, …) agar backup lama tetap bisa diimpor; `exported_at`/`created_at`/`updated_at` berformat ISO 8601.
+- **Impor JSON — mode merge saja**: entri valid yang lokasinya belum ada ditambahkan (status lokal diperiksa ulang di disk saat impor bila server lokal bisa mengakses disk; di Vercel menjadi `unchecked`); lokasi yang sudah tercatat (tanpa membedakan huruf besar/kecil) dilewati; entri tidak valid dihitung dan dilewati. `open_count`/`last_opened_at` dari backup dipulihkan untuk entri baru. Nama pekerjaan yang sah di `jobs` (dan yang dipakai entri baru) ikut didaftarkan. Impor menerima field camelCase maupun snake_case, mengabaikan `workspace_id`/`workspaceId`/`id` dari file, dan tidak pernah menimpa atau menghapus data yang ada. File dengan `app`/`version` lain ditolak.
+
+## API
+
+Semua route di bawah `/api`, mengembalikan JSON camelCase. Wajib header `X-Workspace-Id: <uuid>` kecuali `GET /api/health` dan `POST /api/workspace/init`. Error memakai bentuk `{ error: { code, message, details? }, item? }`.
+
+| Method & path | Hasil |
+| --- | --- |
+| `GET /api/health` | `{ ok: true }` |
+| `POST /api/workspace/init` | `201 { workspaceId, createdAt }` — membuat workspace baru (UUID acak). |
+| `GET /api/spreadsheets` | `{ items: SpreadsheetItem[], meta: { total, local, link, healthy, missing, unchecked, jobs, tags, lastVerifiedAt } }` |
+| `POST /api/spreadsheets` | `201 SpreadsheetItem`; `409 DUPLICATE_LOCATION` / `FILE_NOT_FOUND` kecuali `allowDuplicate` / `allowMissing`; `422 VALIDATION_ERROR` |
+| `PATCH /api/spreadsheets/:id` (alias `PUT`) | `200 SpreadsheetItem` |
+| `DELETE /api/spreadsheets/:id` | `204` |
+| `POST /api/spreadsheets/:id/open` | `{ ok, url }` untuk link; `{ ok, item }` untuk file lokal yang diluncurkan; di server tanpa akses disk `{ ok, item, path, serverOpen: false }`; `409 FILE_NOT_FOUND` untuk file lokal hilang |
+| `POST /api/spreadsheets/:id/reveal` | `{ ok: true }` di Windows lokal; `501 NOT_SUPPORTED` di Vercel |
+| `POST /api/verify` | `{ healthy, missing, unchecked, lastVerifiedAt, items }` |
+| `GET /api/export` | File backup JSON (v1, snake_case). |
+| `POST /api/import` | `{ mode: "merge", items: [...] }` → `{ added, skipped, invalid, items }` |
+| `GET/POST /api/jobs`, `PUT /api/jobs/:id`, `DELETE /api/jobs/:id` | Lihat bagian pekerjaan di atas. |
+
+Bentuk `SpreadsheetItem`: `{ id, name, job, sourceType, locationPath, driveFileId, tags, notes, locationStatus, fileExt, completeness, openCount, lastOpenedAt, lastVerifiedAt, createdAt, updatedAt }`.
+
+- Input `POST`/`PATCH` menerima camelCase atau snake_case: `sourceType`/`source_type`/`location_type`, `locationPath`/`location_path`/`location`, `tags` (array string), `notes`, `allowDuplicate`, `allowMissing`; field `workspaceId`/`workspace_id` di body diabaikan.
+- `driveFileId` dihitung server dengan `extractDriveFileId(locationPath)`: terisi hanya bila `sourceType = "link"` dan URL-nya Google Drive/Sheets/Docs/Slides; untuk `"local"` (dan link non-Drive) selalu `null`. Kolom `drive_file_id` juga dijaga constraint database.
+- `fileExt` dan `completeness` (0–5) dihitung di server dari data tersimpan; `locationStatus` adalah `ok` | `missing` | `unchecked` untuk lokal dan `link` untuk URL.
+
+## Keamanan & batasan
+
+- Hanya `http`/`https` yang diterima sebagai link; skema lain (`file:`, `javascript:`, dsb.) ditolak.
+- Nilai lokasi file lokal selalu diperlakukan sebagai path di disk (bukan perintah shell). Membuka file lokal memakai `Start-Process -LiteralPath` dengan path dikirim lewat variabel lingkungan `SF_OPEN_TARGET`, sehingga karakter seperti `&`, `|`, kutip, atau spasi tidak ditafsirkan sebagai perintah.
+- Body JSON dibatasi 1 MB; input divalidasi di klien dan server (zod): nama ≤ 120, pekerjaan ≤ 80, lokasi ≤ 500, catatan ≤ 1000, maks. 10 tag @ ≤ 24 karakter.
+- Lokasi ganda ditolak (409) kecuali pengguna mengonfirmasi "Tetap simpan"; file lokal yang tidak ditemukan saat simpan juga meminta konfirmasi ("Ubah path" / "Tetap simpan").
+- **Tanpa login/akun**: identitas hanyalah UUID workspace di `localStorage` yang dikirim sebagai `X-Workspace-Id`; siapa pun yang mengetahui UUID itu bisa membuka workspace tersebut. Setiap query dan RPC selalu difilter `workspace_id`, sehingga workspace berbeda tidak bisa saling membaca/menulis.
+- **Service role key hanya di server**: `SUPABASE_SERVICE_ROLE_KEY` dipakai `server/` dan `api/index.js`; RLS aktif tanpa policy dan grant `anon`/`authenticated` dicabut di migrasi, jadi kunci publik Supabase saja tidak bisa membaca tabel. Jangan pernah menaruh kunci ini di variabel `VITE_*`.
+- Server lokal mengikat `127.0.0.1`; jangan bind ke `0.0.0.0` di jaringan yang tidak dipercaya. Di hosting, lindungi endpoint dengan autentikasi tambahan bila perlu.
+- CORS API mengizinkan origin mana pun untuk `/api/*` karena autentikasi memakai header `X-Workspace-Id` (bukan cookie) dan kredensial tidak pernah dikirim.
+
+## Struktur proyek
+
+```
+api/index.js       entri serverless Vercel (membungkus Express yang sama)
+server/            Express 5 (app.js, repo.js, supabase.js, validate.js, verify.js, launcher.js, export.js, prompt-guard.js, index.js)
+  local-supabase.js  host PGlite kompatibel PostgREST untuk dev/tes/seed (bukan untuk Vercel)
+  link.js            shim re-export src/lib/link.ts (validasi link/Drive/workspace yang sama dengan frontend)
+supabase/
+  migrations/001_sheetfinder.sql   skema Postgres + RLS + RPC atomik (jalankan di SQL Editor Supabase)
+src/               React 19 + Vite + TypeScript + Tailwind v4
+  components/      layar utama, kartu/baris, modal, drawer, widget gerak
+  lib/             selector murni (filter/sort/KPI/kesiapan), format, validasi, api, workspace, link, motion, hooks (useWorkspace)
+  styles/          index.css (layout layar penuh responsif, komponen, modal, drawer)
+scripts/           seed.js, make-xlsx.mjs, e2e-server.mjs, design/* (sumber desain FigCraft)
+design/            DESIGN.md, SheetFinder.figcraft, previews/*.png (acuan visual 2×)
+tests/             api.test.js (node:test), *.test.ts(x) (Vitest), e2e/app.spec.ts (Playwright)
+data/              pglite/ (database lokal dibuat saat dev/seed/start; tidak di-commit)
+```
+
+## Pengujian
+
+```powershell
+npm run typecheck   # tsc --noEmit
+npm test            # API (node:test) + unit/komponen (Vitest + Testing Library, jsdom)
+npm run test:e2e    # Playwright terhadap Express + Postgres sungguhan (PGlite + migrasi asli)
+```
+
+- `npm test` menjalankan `tests/api.test.js` (23 tes: kontrak API spreadsheet & pekerjaan, header/isolasi workspace, validasi, duplikat, file hilang, open/reveal, verifikasi + batas waktu, ekspor/impor, 503 tanpa Supabase, error) lalu Vitest (138 tes di 6 berkas: selector, widget, helper, workspace/API client/aturan link Drive–OneDrive, komponen termasuk dropdown filter kustom, saran pekerjaan di formulir, dialog kelola pekerjaan, integrasi App termasuk alur workspace tanpa akun).
+- Tes API dan e2e memakai PGlite (Postgres in-process) di balik host kecil kompatibel PostgREST; aplikasi tetap memanggil `@supabase/supabase-js` seperti ke Supabase asli, dan migrasi `supabase/migrations/001_sheetfinder.sql` benar-benar dijalankan. Verifikasi dengan project Supabase sungguhan memerlukan `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` di `.env`.
+- `npm run test:e2e` menjalankan 17 skenario browser nyata (render awal, lima view, toggle Grid/List, pencarian/filter/tab/empty state, dropdown kustom, tambah–duplikat–konfirmasi tutup formulir–edit–hapus, Perbaiki, salin, Cek lokasi, drawer, ekspor/impor JSON, buka link, kelola pekerjaan, pintasan keyboard, workspace tanpa akun: init kunjungan pertama + Salin Link Workspace + `?w=` + reset via alertdialog, validasi link Google Drive/OneDrive). `scripts/e2e-server.mjs` menyiapkan database PGlite sekali pakai di `tests/.tmp-e2e/pglite/` berisi 11 entri pada workspace `11111111-1111-4111-8111-111111111111`, membangun ulang `dist/` bila lebih lama dari sumber, lalu melayani di `http://127.0.0.1:3210`. Tidak ada file lokal yang benar-benar diluncurkan (pengujian "Buka" memakai entri link).
+- Bila browser Playwright belum terpasang: `npx playwright install chromium`.
+
+## Keputusan yang perlu diketahui
+
+1. **Seed 11 entri**, bukan 10, agar view Perlu Dicek menampilkan kesiapan 70% (amber) dan kedua jenis file hilang terlihat.
+2. **"Terverifikasi"** di tab notch mencakup entri link (`link`), sesuai desain.
+3. **Rata-rata Dibuka** = total `open_count` ÷ jumlah entri yang ditampilkan pada Sering Dibuka (bukan ÷ seluruh koleksi).
+4. **Kartu detail lama dihapus**; Catatan dan tanggal Dibuat/Diperbarui hanya tampil di modal Edit. Kartu/baris menampilkan ringkasan lengkap tanpa panel detail.
+5. **Tombol "Pilih file…"** (dialog file Windows) belum ada sesuai desain — tetap direncanakan untuk fase 2; untuk sekarang path diketik/ditempel.
+6. **Ekspor JSON tidak menyertakan status lokasi** — status lokal selalu dihitung ulang saat impor.
+7. **Template & aset** dibuat lokal: tidak ada konten keuangan palsu dari UI referensi yang dibawa; seluruh angka pada layar berasal dari database pengguna.
+
+## Atribusi
+
+- Tampilan diadaptasi dari [`salesforce_financial_dashboard`](https://github.com/LALUARIFTA/salesforce_financial_dashboard) (MIT) — nuansa gelap layar penuh, aksen lime `#B4FF29`, nav pill, notch tab, dan panel terang.
+- Widget gerak diadaptasi dari `live-activity-widgets-skill` (`spring`, `soft`, `hexmix`, `roll2`, `W.timer`, `W.charge`, `W.pkg`).
+- Ikon: [Lucide](https://lucide.dev) (ISC) via `lucide-react`.
+- Font: Plus Jakarta Sans dan Inter (SIL OFL 1.1) di-bundle lewat `@fontsource-variable`.
+- Stack: Express (MIT), React (MIT), Vite (MIT), Tailwind CSS (MIT), zod (MIT), Supabase (`@supabase/supabase-js`, MIT), PGlite (`@electric-sql/pglite`, Apache-2.0; pengembangan & pengujian lokal), Playwright (Apache-2.0), Vitest (MIT), Testing Library (MIT).
+
+Dokumen desain lengkap (frame, ukuran, token warna, salinan teks) ada di [`design/DESIGN.md`](design/DESIGN.md) dan `design/previews/`.

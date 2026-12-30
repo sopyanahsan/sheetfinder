@@ -1,0 +1,830 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GridCard } from '../src/components/GridCard';
+import { ListRow } from '../src/components/ListRow';
+import { SpreadsheetModal } from '../src/components/SpreadsheetModal';
+import { JobsModal } from '../src/components/JobsModal';
+import { ConfirmJobDeleteModal } from '../src/components/ConfirmJobDeleteModal';
+import { EmptyState, PanelSkeleton } from '../src/components/EmptyState';
+import { FilterBar } from '../src/components/FilterBar';
+import { ApiError } from '../src/lib/api';
+import type { EntryProps } from '../src/components/GridCard';
+import type { Job, SpreadsheetItem } from '../src/lib/types';
+import { FIXTURE, NOW } from './fixtures';
+
+const api = vi.hoisted(() => ({
+  createSpreadsheet: vi.fn(),
+  updateSpreadsheet: vi.fn(),
+  createJob: vi.fn(),
+  renameJob: vi.fn(),
+  deleteJob: vi.fn(),
+}));
+
+vi.mock('../src/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/api')>();
+  return { ...actual, ...api };
+});
+
+const byId = (id: number): SpreadsheetItem => FIXTURE.find((it) => it.id === id)!;
+
+function entryProps(item: SpreadsheetItem, over: Partial<EntryProps> = {}): EntryProps {
+  return {
+    item,
+    selected: false,
+    opening: false,
+    now: NOW,
+    onSelect: vi.fn(),
+    onOpen: vi.fn(),
+    onFix: vi.fn(),
+    onCopy: vi.fn(),
+    onEdit: vi.fn(),
+    onDelete: vi.fn(),
+    ...over,
+  };
+}
+
+describe('GridCard & ListRow preview entries', () => {
+  it('GridCard shows type badge, name, job, status, short path, tags, pips and open stats', () => {
+    const props = entryProps(byId(1), { selected: true });
+    const { container } = render(<GridCard {...props} />);
+    const card = screen.getByRole('article', { name: 'Rekap Penjualan Q4 — Laporan Penjualan Q4 — Terverifikasi' });
+    expect(card).toHaveClass('card', 'is-selected');
+    expect(card).toHaveAttribute('data-selected', 'true');
+    expect(card).toHaveAttribute('tabindex', '0');
+    expect(within(card).getByLabelText('Tipe XLSX')).toHaveTextContent('XLSX');
+    expect(within(card).getByText('Rekap Penjualan Q4')).toHaveClass('card-name');
+    expect(within(card).getByText('Laporan Penjualan Q4')).toHaveClass('card-job');
+    expect(within(card).getByText('Terverifikasi')).toBeInTheDocument();
+    expect(container.querySelector('.path-text')?.textContent).toBe('…\\Penjualan\\rekap-penjualan-q4.xlsx');
+    expect(container.querySelector('.path-box')?.getAttribute('title')).toBe(byId(1).locationPath);
+    expect([...container.querySelectorAll('.card-tags .tag-chip')].map((t) => t.textContent)).toEqual(['penjualan', 'q4', 'final']);
+    expect(container.querySelector('.pips-count')?.textContent).toBe('5/5');
+    expect(container.querySelector('.card-stat')?.textContent).toBe('2 jam lalu · 7×');
+  });
+
+  it('GridCard marks missing files, shows Perbaiki, and hides overflow tags behind +N', () => {
+    const withTags: SpreadsheetItem = { ...byId(10), tags: ['administrasi', 'hr', 'lembur', 'november', 'final'] };
+    const props = entryProps(withTags);
+    const { container } = render(<GridCard {...props} />);
+    const card = screen.getByRole('article', { name: /Rekap Lembur November/ });
+    expect(card).toHaveClass('is-missing');
+    expect(container.querySelector('.path-box')).toHaveClass('is-missing');
+    expect(screen.getByRole('button', { name: 'Perbaiki lokasi Rekap Lembur November' })).toHaveClass('primary-pill', 'is-fix');
+    expect(screen.queryByRole('button', { name: /^Buka/ })).toBeNull();
+    expect(container.querySelector('.tags-more')?.textContent).toMatch(/^\+\d$/);
+    expect(container.querySelector('.card-stat')?.textContent).toBe('Belum dibuka');
+  });
+
+  it('card actions call their handlers without selecting the card', () => {
+    const props = entryProps(byId(2));
+    render(<GridCard {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Buka Anggaran Operasional 2027' }));
+    expect(props.onOpen).toHaveBeenCalledWith(byId(2));
+    expect(props.onSelect).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salin lokasi' }));
+    expect(props.onCopy).toHaveBeenCalledWith(byId(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit spreadsheet' }));
+    expect(props.onEdit).toHaveBeenCalledWith(byId(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus spreadsheet' }));
+    expect(props.onDelete).toHaveBeenCalledWith(byId(2));
+  });
+
+  it('clicking, double-clicking or pressing Enter on the card selects or opens/fixes it', () => {
+    const props = entryProps(byId(2));
+    const { rerender } = render(<GridCard {...props} />);
+    fireEvent.click(screen.getByRole('article'));
+    expect(props.onSelect).toHaveBeenCalledWith(2);
+    fireEvent.doubleClick(screen.getByRole('article'));
+    expect(props.onOpen).toHaveBeenCalledWith(byId(2));
+
+    // Only the selected card is in the tab order and responds to Enter on itself.
+    rerender(<GridCard {...props} selected item={byId(10)} />);
+    const missingCard = screen.getByRole('article', { name: new RegExp(byId(10).name) });
+    expect(missingCard).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(missingCard, { key: 'Enter' });
+    expect(props.onFix).toHaveBeenCalledWith(byId(10));
+    expect(props.onOpen).toHaveBeenCalledTimes(1); // unchanged
+  });
+
+  it('opening state disables the primary button and shows a spinner', () => {
+    const props = entryProps(byId(1), { opening: true });
+    render(<GridCard {...props} />);
+    const btn = screen.getByRole('button', { name: 'Buka Rekap Penjualan Q4' });
+    expect(btn).toBeDisabled();
+    expect(btn.querySelector('.spin')).not.toBeNull();
+  });
+
+  it('ListRow renders the compact row layout with relative last-opened and opens count', () => {
+    const props = entryProps(byId(1), { selected: true });
+    const { container } = render(<ListRow {...props} />);
+    const row = screen.getByRole('article', { name: 'Rekap Penjualan Q4 — Laporan Penjualan Q4 — Terverifikasi' });
+    expect(row).toHaveClass('row', 'is-selected');
+    expect(container.querySelector('.row-name')?.textContent).toBe('Rekap Penjualan Q4');
+    expect(container.querySelector('.row-job')?.textContent).toBe('Laporan Penjualan Q4');
+    expect(container.querySelector('.row-last')?.textContent).toBe('2 jam lalu');
+    expect(container.querySelector('.row-opens')?.textContent).toBe('Dibuka 7×');
+    expect(container.querySelector('.row-copy')).toHaveAttribute('aria-label', 'Salin lokasi');
+    expect(container.querySelector('.pips-count')?.textContent).toBe('5/5');
+
+    // Never-opened rows use the "Belum dibuka" label.
+    const { container: c2 } = render(<ListRow {...entryProps(byId(10))} />);
+    expect(c2.querySelector('.row-last')?.textContent).toBe('Belum dibuka');
+    expect(c2.querySelector('.row-opens')?.textContent).toBe('Belum dibuka');
+    expect(c2.querySelector('.row')).toHaveClass('is-missing');
+  });
+});
+
+describe('EmptyState & skeleton', () => {
+  const baseEmpty = { onReset: vi.fn(), onAdd: vi.fn(), onShowAll: vi.fn(), onVerify: vi.fn(), onRetry: vi.fn() };
+
+  it('renders the filter-empty message with reset and add actions', () => {
+    const onReset = vi.fn();
+    const onAdd = vi.fn();
+    render(<EmptyState kind="filter" view="all" {...baseEmpty} onReset={onReset} onAdd={onAdd} />);
+    expect(screen.getByText('Tidak ada spreadsheet yang cocok')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filter' }));
+    expect(onReset).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah spreadsheet' }));
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  it('renders the empty-database onboarding and the per-view empty states', () => {
+    const onAdd = vi.fn();
+    const { rerender } = render(<EmptyState kind="database" view="all" {...baseEmpty} onAdd={onAdd} />);
+    expect(screen.getByText('Belum ada spreadsheet tercatat')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah spreadsheet pertama' }));
+    expect(onAdd).toHaveBeenCalled();
+
+    const onShowAll = vi.fn();
+    const onVerify = vi.fn();
+    rerender(<EmptyState kind="view" view="attention" {...baseEmpty} onAdd={onAdd} onShowAll={onShowAll} onVerify={onVerify} />);
+    expect(screen.getByText('Semua file lokal aman')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Verifikasi lokasi' }));
+    expect(onVerify).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat semua spreadsheet' }));
+    expect(onShowAll).toHaveBeenCalled();
+
+    rerender(<EmptyState kind="view" view="local" {...baseEmpty} />);
+    expect(screen.getByText('Belum ada file lokal')).toBeInTheDocument();
+    rerender(<EmptyState kind="view" view="link" {...baseEmpty} />);
+    expect(screen.getByText('Belum ada link online')).toBeInTheDocument();
+    rerender(<EmptyState kind="view" view="frequent" {...baseEmpty} />);
+    expect(screen.getByText('Belum ada yang pernah dibuka')).toBeInTheDocument();
+  });
+
+  it('renders the connection error state with a retry action', () => {
+    const onRetry = vi.fn();
+    render(<EmptyState kind="error" view="all" {...baseEmpty} onRetry={onRetry} />);
+    expect(screen.getByText('Tidak dapat terhubung ke server')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('shows loading skeletons for grid and list layouts', () => {
+    const { container, rerender } = render(<PanelSkeleton layout="grid" />);
+    expect(container.querySelectorAll('.sk-card')).toHaveLength(8);
+    expect(container.querySelectorAll('.sk-card')).toHaveLength(8);
+    rerender(<PanelSkeleton layout="grid" count={6} />);
+    expect(container.querySelectorAll('.sk-card')).toHaveLength(6);
+    rerender(<PanelSkeleton layout="list" count={20} />);
+    expect(container.querySelectorAll('.sk-row')).toHaveLength(7);
+    expect(container.querySelector('.panel-skeleton')).toHaveClass('is-list');
+  });
+});
+
+describe('FilterBar custom dropdowns', () => {
+  const baseFilters = { query: '', job: '', status: '' as const, tag: '' };
+  const renderBar = (over: Partial<React.ComponentProps<typeof FilterBar>> = {}) => {
+    const props: React.ComponentProps<typeof FilterBar> = {
+      filters: baseFilters,
+      activeFilters: 0,
+      jobs: ['Administrasi HR', 'Anggaran 2027', 'Manajemen Stok'],
+      tags: ['anggaran', 'hr'],
+      onQueryChange: vi.fn(),
+      onJobChange: vi.fn(),
+      onStatusChange: vi.fn(),
+      onTagChange: vi.fn(),
+      onManageJobs: vi.fn(),
+      ...over,
+    };
+    return { props, ...render(<FilterBar {...props} />) };
+  };
+
+  it('opens a themed listbox on click, selects an option and closes', async () => {
+    const user = userEvent.setup();
+    const { props } = renderBar();
+    const job = screen.getByRole('combobox', { name: 'Filter pekerjaan' });
+    expect(job).toHaveTextContent('Semua pekerjaan');
+    expect(job).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    await user.click(job);
+    expect(job).toHaveAttribute('aria-expanded', 'true');
+    const list = screen.getByRole('listbox', { name: 'Filter pekerjaan' });
+    expect(list).toHaveClass('select-menu');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Semua pekerjaan', 'Administrasi HR', 'Anggaran 2027', 'Manajemen Stok',
+    ]);
+    expect(within(list).getByRole('option', { name: 'Semua pekerjaan' })).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(within(list).getByRole('option', { name: 'Manajemen Stok' }));
+    expect(props.onJobChange).toHaveBeenCalledWith('Manajemen Stok');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(job).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('supports keyboard navigation and Escape/outside-click dismissal', async () => {
+    const user = userEvent.setup();
+    const { props } = renderBar();
+    const status = screen.getByRole('combobox', { name: 'Filter status' });
+    status.focus();
+
+    await user.keyboard('{ArrowDown}');
+    const list = screen.getByRole('listbox', { name: 'Filter status' });
+    expect(within(list).getByRole('option', { name: 'Semua status' })).toHaveClass('is-active');
+    await user.keyboard('{ArrowDown}');
+    const verified = within(list).getByRole('option', { name: 'Terverifikasi' });
+    expect(verified).toHaveClass('is-active');
+    expect(status).toHaveAttribute('aria-activedescendant', verified.id);
+    await user.keyboard('{End}');
+    expect(within(list).getByRole('option', { name: 'Belum dicek' })).toHaveClass('is-active');
+    await user.keyboard('{Enter}');
+    expect(props.onStatusChange).toHaveBeenLastCalledWith('unchecked');
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    // Escape closes without changing the value.
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('listbox', { name: 'Filter status' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(props.onStatusChange).toHaveBeenCalledTimes(1);
+
+    // Outside click closes; re-selecting the current value does not call onChange again.
+    await user.click(status);
+    await user.click(document.body);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    await user.click(status);
+    await user.click(within(screen.getByRole('listbox', { name: 'Filter status' })).getByRole('option', { name: 'Semua status' }));
+    expect(props.onStatusChange).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    // Tag dropdown lists tags and reports selections.
+    await user.click(screen.getByRole('combobox', { name: 'Filter tag' }));
+    const tagList = screen.getByRole('listbox', { name: 'Filter tag' });
+    expect(within(tagList).getAllByRole('option').map((o) => o.textContent)).toEqual(['Semua tag', 'anggaran', 'hr']);
+    await user.click(within(tagList).getByRole('option', { name: 'hr' }));
+    expect(props.onTagChange).toHaveBeenCalledWith('hr');
+  });
+});
+
+describe('SpreadsheetModal', () => {
+  beforeEach(() => {
+    api.createSpreadsheet.mockReset();
+    api.updateSpreadsheet.mockReset();
+  });
+
+  const jobs = ['Administrasi HR', 'Anggaran 2027', 'Laporan Penjualan Q4'];
+
+  it('validates required fields client-side, focuses the first error and does not call the API', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
+    expect(screen.getByRole('dialog', { name: 'Tambah Spreadsheet' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    expect(api.createSpreadsheet).not.toHaveBeenCalled();
+    expect(screen.getByText('Nama spreadsheet wajib diisi.')).toBeInTheDocument();
+    expect(screen.getByText('Pekerjaan / proyek wajib diisi.')).toBeInTheDocument();
+    expect(screen.getByText('Path file wajib diisi.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nama spreadsheet')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus();
+  });
+
+  it('switches between local path and link URL validation', async () => {
+    const user = userEvent.setup();
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Anggaran');
+    await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
+    await user.type(screen.getByLabelText('Path file'), 'relatif\\file.xlsx');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    expect(screen.getByText(/Path lokal harus absolut/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    expect(screen.getByRole('button', { name: 'Link' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Path file / URL')).toHaveValue('');
+    await user.type(screen.getByLabelText('Path file / URL'), 'ftp://salah');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    expect(screen.getByText('URL harus diawali http:// atau https:// dan valid.')).toBeInTheDocument();
+    expect(api.createSpreadsheet).not.toHaveBeenCalled();
+  });
+
+  it('collects tags as chips on comma/Enter/blur, removes on Backspace, and submits the normalized draft', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const saved = { ...byId(1), name: 'Rekap Baru', job: 'Anggaran 2027', sourceType: 'link' as const, locationPath: 'https://example.com/sheet', tags: ['anggaran', 'q1'], notes: '' };
+    api.createSpreadsheet.mockResolvedValue(saved);
+
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
+    await user.type(screen.getByLabelText('Nama spreadsheet'), '  Rekap Baru  ');
+    await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    await user.type(screen.getByLabelText('Path file / URL'), '  https://example.com/sheet  ');
+
+    const tagInput = screen.getByLabelText('Tag');
+    await user.type(tagInput, 'Anggaran,');
+    expect(screen.getByRole('button', { name: 'Hapus tag anggaran' })).toBeInTheDocument();
+    await user.type(tagInput, 'q1{Enter}');
+    expect(screen.getByRole('button', { name: 'Hapus tag q1' })).toBeInTheDocument();
+    await user.type(tagInput, 'salah');
+    await user.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}');
+    expect(tagInput).toHaveValue('');
+    await user.keyboard('{Backspace}'); // empty draft → removes the last chip (q1)
+    expect(screen.queryByRole('button', { name: 'Hapus tag q1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hapus tag anggaran' })).toBeInTheDocument();
+
+    await user.type(tagInput, '  Q1  ,  anggaran  ');
+    expect(screen.getByRole('button', { name: 'Hapus tag q1' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Hapus tag anggaran' })).toHaveLength(1);
+    await user.type(screen.getByLabelText('Catatan'), '  konteks  ');
+
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    await waitFor(() => expect(api.createSpreadsheet).toHaveBeenCalledTimes(1));
+    expect(api.createSpreadsheet).toHaveBeenCalledWith({
+      name: 'Rekap Baru',
+      job: 'Anggaran 2027',
+      location_type: 'link',
+      location: 'https://example.com/sheet',
+      tags: ['anggaran', 'q1'],
+      notes: 'konteks',
+    });
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved, 'add'));
+  });
+
+  it('turns a duplicate-location 409 into an inline confirmation and retries with allow_duplicate', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const existing = byId(1);
+    const created = { ...byId(3), name: 'Duplikat' };
+    api.createSpreadsheet
+      .mockRejectedValueOnce(new ApiError('DUPLICATE_LOCATION', 'Sudah tercatat untuk pekerjaan Laporan Penjualan Q4.', 409, { existing }))
+      .mockResolvedValueOnce(created);
+
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Duplikat');
+    await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Lain');
+    await user.type(screen.getByLabelText('Path file'), 'C:\\Data\\sama.xlsx');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Sudah tercatat sebagai Rekap Penjualan Q4 untuk pekerjaan Laporan Penjualan Q4.');
+    expect(api.createSpreadsheet).toHaveBeenLastCalledWith(expect.not.objectContaining({ allow_duplicate: true }));
+    expect(alert.querySelector('.slot-btn.is-warn')).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Tetap simpan' }));
+    await waitFor(() => expect(api.createSpreadsheet).toHaveBeenCalledTimes(2));
+    expect(api.createSpreadsheet).toHaveBeenLastCalledWith(expect.objectContaining({
+      name: 'Duplikat', allow_duplicate: true,
+    }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(created, 'add'));
+  });
+
+  it('Batal on the duplicate warning dismisses it without saving', async () => {
+    const user = userEvent.setup();
+    api.createSpreadsheet.mockRejectedValueOnce(new ApiError('DUPLICATE_LOCATION', 'dup', 409, { existing: byId(1) }));
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Duplikat');
+    await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Lain');
+    await user.type(screen.getByLabelText('Path file'), 'C:\\Data\\sama.xlsx');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    const alert = await screen.findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Batal' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(api.createSpreadsheet).toHaveBeenCalledTimes(1);
+    // The regular callout is back.
+    expect(screen.getByText('Setelah disimpan, entri langsung terpilih dan siap dibuka.')).toBeInTheDocument();
+  });
+
+  it('turns FILE_NOT_FOUND into a save-anyway confirmation', async () => {
+    const user = userEvent.setup();
+    const created = { ...byId(11), name: 'Belum ada' };
+    api.createSpreadsheet.mockImplementation(async (payload: { allow_missing?: boolean }) => {
+      if (!payload.allow_missing) {
+        throw new ApiError('FILE_NOT_FOUND', 'File tidak ditemukan saat ini. Tetap simpan?', 409, { status: 'missing' });
+      }
+      return created;
+    });
+
+    render(<SpreadsheetModal mode="add" jobs={jobs} defaultJob="Manajemen Stok" onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByLabelText('Pekerjaan / proyek')).toHaveValue('Manajemen Stok');
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Belum ada');
+    await user.type(screen.getByLabelText('Path file'), 'D:\\Arsip\\belum.xlsx');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('File tidak ditemukan di path ini. Tetap simpan walaupun belum ada di disk?');
+    await user.click(screen.getByRole('button', { name: 'Ubah path' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Path file')).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    await user.click(await screen.findByRole('button', { name: 'Tetap simpan' }));
+    await waitFor(() => expect(api.createSpreadsheet).toHaveBeenLastCalledWith(expect.objectContaining({ allow_missing: true })));
+  });
+
+  it('edit mode prefills every field, shows created/updated/opens metadata and saves via PUT', async () => {
+    const user = userEvent.setup();
+    const item = byId(1);
+    const updated = { ...item, name: 'Rekap Penjualan Q4 (revisi)' };
+    api.updateSpreadsheet.mockResolvedValue(updated);
+    const onSaved = vi.fn();
+    const { container } = render(
+      <SpreadsheetModal mode="edit" item={item} jobs={jobs} focusLocation onClose={vi.fn()} onSaved={onSaved} />,
+    );
+    expect(screen.getByRole('dialog', { name: 'Edit Spreadsheet' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nama spreadsheet')).toHaveValue(item.name);
+    expect(screen.getByLabelText('Pekerjaan / proyek')).toHaveValue(item.job);
+    expect(screen.getByLabelText('Path file')).toHaveValue(item.locationPath);
+    expect(screen.getByLabelText('Catatan')).toHaveValue(item.notes);
+    expect([...container.querySelectorAll('.tag-chip-text')].map((t) => t.textContent)).toEqual(item.tags);
+    expect(screen.getByText(/Dibuat .* · Diperbarui .* · Dibuka 7×/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Path file')).toHaveFocus());
+
+    await user.clear(screen.getByLabelText('Nama spreadsheet'));
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Rekap Penjualan Q4 (revisi)');
+    await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(1, expect.objectContaining({
+      name: 'Rekap Penjualan Q4 (revisi)',
+      job: item.job,
+      location_type: 'local',
+      location: item.locationPath,
+      tags: item.tags,
+      notes: item.notes,
+    })));
+    expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_duplicate');
+    expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_missing');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated, 'edit'));
+  });
+
+  it('shows a general API error and 404 hint inside the slot', async () => {
+    const user = userEvent.setup();
+    api.createSpreadsheet.mockRejectedValueOnce(new ApiError('OPEN_FAILED', 'Server sedang sibuk.', 500));
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'A');
+    await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'B');
+    await user.type(screen.getByLabelText('Path file'), 'C:\\a.xlsx');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server sedang sibuk.');
+    expect(screen.getByRole('button', { name: 'Simpan Spreadsheet' })).toBeEnabled();
+
+    api.createSpreadsheet.mockRejectedValueOnce(new ApiError('NOT_FOUND', 'Tidak ditemukan', 404));
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Spreadsheet ini sudah tidak ada di database. Tutup modal lalu muat ulang daftar.');
+  });
+
+  it('closes via Batal, the X button, Escape (when not saving) and backdrop click', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { container, rerender } = render(<SpreadsheetModal mode="add" jobs={jobs} onClose={onClose} onSaved={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Tutup formulir' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(3);
+
+    fireEvent.mouseDown(container.querySelector('.overlay')!);
+    expect(onClose).toHaveBeenCalledTimes(4);
+
+    // Clicks inside the dialog do not close it.
+    fireEvent.mouseDown(screen.getByRole('dialog'));
+    expect(onClose).toHaveBeenCalledTimes(4);
+    rerender(<SpreadsheetModal mode="add" jobs={jobs} onClose={onClose} onSaved={vi.fn()} />);
+  });
+
+  it('asks for confirmation in-app before discarding a dirty form (never window.confirm)', async () => {
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const onClose = vi.fn();
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={onClose} onSaved={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus());
+
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Draf belum disimpan');
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    // The stacked alertdialog takes focus on the safe action and hides the form from AT.
+    const dialog = await screen.findByRole('alertdialog', { name: 'Tutup formulir?' });
+    expect(within(dialog).getByText(/Isian formulir belum disimpan/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Data yang sudah tersimpan di katalog tidak terpengaruh.')).toBeInTheDocument();
+    const keepBtn = within(dialog).getByRole('button', { name: 'Kembali mengedit' });
+    await waitFor(() => expect(keepBtn).toHaveFocus());
+    expect(document.querySelector('.modal')).toHaveAttribute('aria-hidden', 'true');
+
+    // "Kembali mengedit" returns to the form and keeps the typed value.
+    await user.click(keepBtn);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector('.modal')).not.toHaveAttribute('aria-hidden');
+    expect(screen.getByLabelText('Nama spreadsheet')).toHaveValue('Draf belum disimpan');
+    await waitFor(() => expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus());
+
+    // Escape with the confirmation open only dismisses the confirmation, not the form.
+    await user.keyboard('{Escape}');
+    const dialog2 = await screen.findByRole('alertdialog', { name: 'Tutup formulir?' });
+    await waitFor(() => expect(within(dialog2).getByRole('button', { name: 'Kembali mengedit' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Tambah Spreadsheet' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Reopen via Batal: a backdrop click on the confirmation cancels it without closing the form.
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Tutup formulir?' })).toBeInTheDocument();
+    fireEvent.mouseDown(document.querySelector('.overlay-stacked')!);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // The X button opens the same confirmation; clicking inside the dialog does not dismiss it.
+    await user.click(screen.getByRole('button', { name: 'Tutup formulir' }));
+    const reopened = await screen.findByRole('alertdialog', { name: 'Tutup formulir?' });
+    fireEvent.mouseDown(within(reopened).getByRole('heading', { name: 'Tutup formulir?' }));
+    expect(screen.getByRole('alertdialog', { name: 'Tutup formulir?' })).toBeInTheDocument();
+
+    // "Buang perubahan" finally closes the form.
+    const dialog3 = await screen.findByRole('alertdialog', { name: 'Tutup formulir?' });
+    await user.click(within(dialog3).getByRole('button', { name: 'Buang perubahan' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  it('names the edited entry in the discard confirmation, but closes a pristine edit form immediately', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const item = FIXTURE[0];
+    const { unmount } = render(<SpreadsheetModal mode="edit" item={item} jobs={jobs} onClose={onClose} onSaved={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus());
+    // Nothing changed yet → Batal closes right away without a confirmation.
+    await user.click(screen.getByRole('button', { name: 'Batal' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    unmount();
+
+    render(<SpreadsheetModal mode="edit" item={item} jobs={jobs} focusLocation onClose={onClose} onSaved={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Path file')).toHaveFocus());
+    await user.type(screen.getByLabelText('Path file'), 'x');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog', { name: 'Tutup formulir?' });
+    expect(dialog).toHaveTextContent(`Perubahan pada ${item.name} belum disimpan dan akan hilang kalau formulir ditutup.`);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.click(within(dialog).getByRole('button', { name: 'Buang perubahan' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a themed job suggestion list, filters while typing, and picks an option', async () => {
+    const user = userEvent.setup();
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const job = screen.getByRole('combobox', { name: 'Pekerjaan / proyek' });
+    expect(job).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    // The chevron opens the full list; picking fills the field and closes the popover.
+    await user.click(screen.getByRole('button', { name: 'Tampilkan saran pekerjaan' }));
+    const list = screen.getByRole('listbox', { name: 'Saran pekerjaan' });
+    expect(list).toHaveClass('job-suggest');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(jobs);
+    await user.click(within(list).getByRole('option', { name: 'Laporan Penjualan Q4' }));
+    expect(job).toHaveValue('Laporan Penjualan Q4');
+    expect(job).toHaveFocus();
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    // A partial name filters the list; the full existing name or an unknown one hides it.
+    await user.clear(job);
+    await user.type(job, 'angg');
+    const filtered = screen.getByRole('listbox', { name: 'Saran pekerjaan' });
+    expect(within(filtered).getAllByRole('option').map((o) => o.textContent)).toEqual(['Anggaran 2027']);
+    await user.type(job, 'aran 2027');
+    expect(job).toHaveValue('anggaran 2027');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    await user.type(job, ' x');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('navigates job suggestions with the keyboard and Escape closes only the list', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<SpreadsheetModal mode="edit" item={byId(1)} jobs={jobs} onClose={onClose} onSaved={vi.fn()} />);
+    const job = screen.getByRole('combobox', { name: 'Pekerjaan / proyek' });
+    expect(job).toHaveValue('Laporan Penjualan Q4');
+    await waitFor(() => expect(screen.getByLabelText('Nama spreadsheet')).toHaveFocus());
+
+    job.focus();
+    await user.keyboard('{ArrowDown}');
+    const list = screen.getByRole('listbox', { name: 'Saran pekerjaan' });
+    // The full list opens with the current job highlighted; ArrowDown wraps to the first option.
+    expect(within(list).getByRole('option', { name: 'Laporan Penjualan Q4' })).toHaveClass('is-active');
+    await user.keyboard('{ArrowDown}');
+    const first = within(list).getByRole('option', { name: 'Administrasi HR' });
+    expect(first).toHaveClass('is-active');
+    expect(job).toHaveAttribute('aria-activedescendant', first.id);
+    await user.keyboard('{Enter}');
+    expect(job).toHaveValue('Administrasi HR');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Edit Spreadsheet' })).toBeInTheDocument();
+
+    // Escape closes the list first; the modal stays open and nothing is discarded.
+    await user.click(job);
+    expect(screen.getByRole('listbox', { name: 'Saran pekerjaan' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Edit Spreadsheet' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('JobsModal & ConfirmJobDeleteModal', () => {
+  const jobs: Job[] = [
+    { id: 1, name: 'Administrasi HR', createdAt: '2026-01-01T00:00:00.000Z', count: 3 },
+    { id: 2, name: 'Anggaran 2027', createdAt: '2026-01-01T00:00:00.000Z', count: 2 },
+    { id: 3, name: 'Proyek Baru', createdAt: '2026-01-01T00:00:00.000Z', count: 0 },
+  ];
+
+  beforeEach(() => {
+    api.createJob.mockReset();
+    api.renameJob.mockReset();
+    api.deleteJob.mockReset();
+  });
+
+  it('adds a job, reports it via onChanged, and surfaces server validation errors inline', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    const onClose = vi.fn();
+    render(<JobsModal jobs={jobs} onClose={onClose} onChanged={onChanged} />);
+    const dialog = screen.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+    expect(within(dialog).getByText('3 pekerjaan · 2 dipakai')).toBeInTheDocument();
+    expect(within(dialog).getByText('3 spreadsheet')).toBeInTheDocument();
+    expect(within(dialog).getByText('Belum dipakai')).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByLabelText('Tambah pekerjaan')).toHaveFocus());
+
+    // Client-side duplicate check never calls the API.
+    await user.type(within(dialog).getByLabelText('Tambah pekerjaan'), 'anggaran 2027');
+    await user.click(within(dialog).getByRole('button', { name: 'Tambah' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Pekerjaan “Anggaran 2027” sudah ada.');
+    expect(api.createJob).not.toHaveBeenCalled();
+
+    // A server-side validation error is shown inline (message from details.name).
+    await user.clear(within(dialog).getByLabelText('Tambah pekerjaan'));
+    await user.type(within(dialog).getByLabelText('Tambah pekerjaan'), 'Proyek Server');
+    api.createJob.mockRejectedValueOnce(
+      new ApiError('VALIDATION_ERROR', 'Nama pekerjaan maksimal 80 karakter.', 422, { name: 'Nama pekerjaan maksimal 80 karakter.' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Tambah' }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Nama pekerjaan maksimal 80 karakter.'),
+    );
+    expect(onChanged).not.toHaveBeenCalled();
+
+    // Success clears the input and hands the message to the parent.
+    api.createJob.mockResolvedValueOnce({ id: 9, name: 'Proyek Server', createdAt: '2026-01-02T00:00:00.000Z', count: 0 });
+    await user.click(within(dialog).getByRole('button', { name: 'Tambah' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Pekerjaan “Proyek Server” ditambahkan'));
+    expect(api.createJob).toHaveBeenLastCalledWith('Proyek Server');
+    expect(within(dialog).getByLabelText('Tambah pekerjaan')).toHaveValue('');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('renames inline with Enter, Esc cancelling only the rename, and reports old → new names', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    const onJobRenamed = vi.fn();
+    render(<JobsModal jobs={jobs} onClose={onClose} onChanged={onChanged} onJobRenamed={onJobRenamed} />);
+    const dialog = screen.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ganti nama Administrasi HR' }));
+    const input = within(dialog).getByLabelText('Nama baru untuk Administrasi HR');
+    expect(input).toHaveValue('Administrasi HR');
+    expect(input).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(within(dialog).queryByLabelText('Nama baru untuk Administrasi HR')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Saving an unchanged name just exits rename mode.
+    await user.click(within(dialog).getByRole('button', { name: 'Ganti nama Administrasi HR' }));
+    await user.keyboard('{Enter}');
+    expect(within(dialog).queryByLabelText('Nama baru untuk Administrasi HR')).toBeNull();
+    expect(api.renameJob).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ganti nama Administrasi HR' }));
+    const input3 = within(dialog).getByLabelText('Nama baru untuk Administrasi HR');
+    await user.clear(input3);
+    await user.type(input3, 'People Ops');
+    api.renameJob.mockResolvedValueOnce({
+      job: { id: 1, name: 'People Ops', createdAt: '2026-01-01T00:00:00.000Z', count: 3 },
+      updated: 3,
+    });
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(onChanged).toHaveBeenCalledWith(
+        'Pekerjaan “Administrasi HR” diganti nama menjadi “People Ops” · 3 spreadsheet ikut diperbarui',
+      ),
+    );
+    expect(api.renameJob).toHaveBeenCalledWith(1, 'People Ops');
+    expect(onJobRenamed).toHaveBeenCalledWith('Administrasi HR', 'People Ops');
+    expect(within(dialog).queryByLabelText('Nama baru untuk Administrasi HR')).toBeNull();
+  });
+
+  it('stacks an in-app confirmation for delete, moves entries to the chosen job, and locks the dialog while busy', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    render(<JobsModal jobs={jobs} onClose={onClose} onChanged={onChanged} />);
+    const dialog = screen.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Hapus Administrasi HR' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    expect(dialog).toHaveAttribute('aria-hidden', 'true');
+    expect(confirm).toHaveTextContent('masih dipakai 3 spreadsheet');
+    const select = within(confirm).getByLabelText('Pindahkan ke');
+    expect([...select.querySelectorAll('option')].map((o) => o.value)).toEqual(['Anggaran 2027', 'Proyek Baru']);
+    expect(within(confirm).getByRole('button', { name: 'Batal' })).toHaveFocus();
+
+    // Escape dismisses only the confirmation.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(dialog).not.toHaveAttribute('aria-hidden', 'true');
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Hapus Administrasi HR' }));
+    const confirm2 = screen.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    await user.selectOptions(within(confirm2).getByLabelText('Pindahkan ke'), 'Proyek Baru');
+    let resolveDelete!: (v: { ok: true; moved: number }) => void;
+    api.deleteJob.mockReturnValueOnce(new Promise((resolve) => { resolveDelete = resolve; }));
+    await user.click(within(confirm2).getByRole('button', { name: 'Pindahkan & hapus' }));
+    expect(api.deleteJob).toHaveBeenCalledWith(1, 'Proyek Baru');
+    // While the request is in flight the dialog stays open and every action is locked.
+    expect(within(confirm2).getByRole('button', { name: 'Memindahkan…' })).toBeDisabled();
+    expect(within(confirm2).getByRole('button', { name: 'Batal' })).toBeDisabled();
+    resolveDelete({ ok: true, moved: 3 });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(onChanged).toHaveBeenCalledWith(
+      'Pekerjaan “Administrasi HR” dihapus · 3 spreadsheet dipindahkan ke “Proyek Baru”',
+    );
+  });
+
+  it('confirms deletion of an unused job without a target picker', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    api.deleteJob.mockResolvedValueOnce({ ok: true, moved: 0 });
+    render(<JobsModal jobs={jobs} onClose={vi.fn()} onChanged={onChanged} />);
+    const dialog = screen.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Hapus Proyek Baru' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    expect(confirm).toHaveTextContent('tidak dipakai spreadsheet mana pun');
+    expect(within(confirm).queryByLabelText('Pindahkan ke')).toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Hapus pekerjaan' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith('Pekerjaan “Proyek Baru” dihapus'));
+    expect(api.deleteJob).toHaveBeenCalledWith(3, undefined);
+  });
+
+  it('shows the API error inside the confirmation when a delete is rejected', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    api.deleteJob.mockRejectedValueOnce(
+      new ApiError('JOB_IN_USE', 'Pekerjaan “Proyek Baru” masih dipakai.', 409, { count: 1 }),
+    );
+    render(<JobsModal jobs={jobs} onClose={vi.fn()} onChanged={onChanged} />);
+    const dialog = screen.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+    await user.click(within(dialog).getByRole('button', { name: 'Hapus Proyek Baru' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Hapus pekerjaan' }));
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
+      'Pekerjaan ini masih dipakai spreadsheet. Pilih pekerjaan tujuan lalu coba lagi.',
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('disables the in-use confirmation when no other job exists to move entries to', () => {
+    render(
+      <ConfirmJobDeleteModal
+        job={{ id: 1, name: 'Satu-satunya', createdAt: '2026-01-01T00:00:00.000Z', count: 2 }}
+        otherJobs={[]}
+        busy={false}
+        error={null}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    expect(dialog).toHaveTextContent('Belum ada pekerjaan lain');
+    expect(within(dialog).getByRole('button', { name: 'Pindahkan & hapus' })).toBeDisabled();
+  });
+});

@@ -1,0 +1,988 @@
+﻿import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Real browser flows against the real Express + Supabase-schema (PGlite) app (fresh seeded DB per
+// run, see scripts/e2e-server.mjs).
+// Tests run serially and clean up any entry they created through the API so the 11-entry
+// fixture stays intact for the next test.
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TMP_DIR = path.resolve(__dirname, '..', '.tmp-e2e');
+const E2E_PREFIX = 'E2E ';
+// Keep in sync with scripts/e2e-server.mjs: the 11 seeded entries live in this workspace.
+const E2E_WORKSPACE_ID = '11111111-1111-4111-8111-111111111111';
+const WORKSPACE_KEY = 'sheetfinder.workspace.v1';
+
+interface ApiItem {
+  id: number;
+  name: string;
+  job: string;
+  locationPath: string;
+  sourceType: 'local' | 'link';
+  driveFileId: string | null;
+  openCount: number;
+  lastOpenedAt: string | null;
+  locationStatus: string;
+}
+
+/** Every API call needs X-Workspace-Id: the e2e fixture workspace. */
+const apiHeaders = { 'X-Workspace-Id': E2E_WORKSPACE_ID };
+
+async function listItems(request: APIRequestContext): Promise<ApiItem[]> {
+  const res = await request.get('/api/spreadsheets', { headers: apiHeaders });
+  expect(res.ok()).toBeTruthy();
+  return (await res.json()).items as ApiItem[];
+}
+
+/** Removes every entry and job whose name starts with "E2E " so fixture counts stay deterministic. */
+async function cleanup(request: APIRequestContext): Promise<void> {
+  const items = await listItems(request);
+  for (const it of items) {
+    if (it.name.startsWith(E2E_PREFIX)) {
+      await request.delete(`/api/spreadsheets/${it.id}`, { headers: apiHeaders });
+    }
+  }
+  const res = await request.get('/api/jobs', { headers: apiHeaders });
+  if (!res.ok()) return;
+  const { jobs } = (await res.json()) as { jobs: Array<{ id: number; name: string; count: number }> };
+  for (const job of jobs) {
+    if (!job.name.startsWith(E2E_PREFIX)) continue;
+    // Entries were removed above, so an E2E job created for an entry is unused by now.
+    if (job.count === 0) await request.delete(`/api/jobs/${job.id}`, { headers: apiHeaders });
+  }
+}
+
+test.afterEach(async ({ request }) => {
+  await cleanup(request);
+});
+
+/** Opens the seeded e2e workspace directly (skips the first-visit workspace init). */
+async function gotoSeeded(page: Page) {
+  await page.addInitScript(
+    ({ key, id }) => window.localStorage.setItem(key, JSON.stringify({ id, createdAt: '2026-12-30T00:00:00.000Z' })),
+    { key: WORKSPACE_KEY, id: E2E_WORKSPACE_ID },
+  );
+  await page.goto('/');
+}
+
+const kpiValue = (page: Page, label: string) =>
+  page.locator(`.kpi-value[data-kpi="${label}"] [role="img"]`);
+
+async function waitForReady(page: Page, count = 11) {
+  await expect(page.locator('.card')).toHaveCount(count);
+  await expect(page.locator('.card.is-selected')).toHaveCount(1);
+}
+
+/** Opens a custom filter combobox and clicks one of its themed options. */
+async function pickFilter(page: Page, name: string, option: string) {
+  const combobox = page.getByRole('combobox', { name, exact: true });
+  await combobox.click();
+  const list = page.getByRole('listbox', { name, exact: true });
+  await expect(list).toBeVisible();
+  await list.getByRole('option', { name: option, exact: true }).click();
+  await expect(list).toHaveCount(0);
+}
+
+async function openDrawerTab(page: Page, tab: 'Aktivitas' | 'Data & Backup' | 'Tentang') {
+  await page.getByRole('button', { name: 'Aktivitas & pengaturan' }).click();
+  const drawer = page.getByRole('dialog', { name: /Aktivitas|Data & Backup|Tentang/ });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('tab', { name: tab }).click();
+  return drawer;
+}
+
+test.describe('SheetFinder', () => {
+  test('render awal: 11 kartu, KPI, kesiapan 91%, kartu pertama terpilih', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    await expect(page.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeVisible();
+    await expect(kpiValue(page, 'Total Spreadsheet')).toHaveAttribute('aria-label', '11');
+    await expect(kpiValue(page, 'File Lokal')).toHaveAttribute('aria-label', '7');
+    await expect(kpiValue(page, 'Link Online')).toHaveAttribute('aria-label', '4');
+    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 91%' })).toBeVisible();
+    await expect(page.locator('.ready-badge')).toHaveText('Sehat');
+    await expect(page.locator('.meter-cell')).toHaveCount(20);
+    await expect(page.locator('.meter-cell[data-kind="healthy"]')).toHaveCount(16);
+    await expect(page.locator('.meter-cell[data-kind="missing"]')).toHaveCount(4);
+
+    await expect(page.getByRole('tab', { name: 'Semua · 11' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Terverifikasi · 9' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'File Hilang · 2' })).toBeVisible();
+    await expect(page.locator('.panel-count')).toHaveText('11 item');
+
+    // First card (most recently opened) is selected, with its preview fields.
+    const selected = page.locator('.card.is-selected');
+    await expect(selected.locator('.card-name')).toHaveText('Rekap Penjualan Q4');
+    await expect(selected.locator('.card-job')).toHaveText('Laporan Penjualan Q4');
+    await expect(selected.locator('.card-status')).toHaveText('Terverifikasi');
+    await expect(selected.locator('.path-text')).toHaveText('…\\Penjualan\\rekap-penjualan-q4.xlsx');
+    await expect(selected.locator('.pips-count')).toHaveText('5/5');
+    await expect(selected.locator('.card-stat')).toHaveText('2 jam lalu · 7×');
+  });
+
+  test('navigasi lima view dengan label KPI masing-masing', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    const nav = page.getByRole('navigation', { name: 'Tampilan utama' });
+
+    await nav.getByRole('button', { name: 'Perlu Dicek' }).click();
+    await expect(page.getByRole('heading', { name: 'Perlu Dicek', level: 1 })).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(2);
+    await expect(page.locator('.card.is-selected')).toHaveCount(0);
+    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 70%' })).toBeVisible();
+    await expect(page.locator('.ready-badge')).toHaveText('Perlu perhatian');
+    await expect(page.locator('.meter-cell[data-kind="missing"]')).toHaveCount(20);
+    await expect(kpiValue(page, 'File Hilang')).toHaveAttribute('aria-label', '2');
+    await expect(kpiValue(page, 'Pekerjaan Terdampak')).toHaveAttribute('aria-label', '2');
+    await expect(kpiValue(page, 'Total Spreadsheet')).toHaveAttribute('aria-label', '2');
+    await expect(page.getByRole('tab', { name: 'File Hilang · 2' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.card.is-missing')).toHaveCount(2);
+    await expect(page.locator('.primary-pill.is-fix')).toHaveCount(2);
+
+    await nav.getByRole('button', { name: 'Lokal', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'File Lokal', level: 1 })).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(7);
+    await expect(kpiValue(page, 'Total Lokal')).toHaveAttribute('aria-label', '7');
+    await expect(kpiValue(page, 'Terverifikasi')).toHaveAttribute('aria-label', '5');
+    await expect(kpiValue(page, 'File Hilang')).toHaveAttribute('aria-label', '2');
+    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 89%' })).toBeVisible();
+
+    await nav.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Link Online', level: 1 })).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(4);
+    await expect(kpiValue(page, 'Total Link')).toHaveAttribute('aria-label', '4');
+    await expect(kpiValue(page, 'Google Sheets')).toHaveAttribute('aria-label', '3');
+    await expect(kpiValue(page, 'Link Lainnya')).toHaveAttribute('aria-label', '1');
+    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 95%' })).toBeVisible();
+
+    await nav.getByRole('button', { name: 'Sering Dibuka' }).click();
+    await expect(page.locator('.card')).toHaveCount(9);
+    await expect(kpiValue(page, 'Ditampilkan (maks 10)')).toHaveAttribute('aria-label', '9');
+    await expect(kpiValue(page, 'Total Dibuka')).toHaveAttribute('aria-label', '26');
+    await expect(kpiValue(page, 'Rata-rata Dibuka')).toHaveAttribute('aria-label', '2,9×');
+    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 96%' })).toBeVisible();
+    // Sort control is locked in this view.
+    await page.locator('.sort-btn').click();
+    await expect(page.getByRole('menu', { name: 'Urutkan daftar' })).toBeVisible();
+    for (const opt of await page.getByRole('menuitemradio').all()) await expect(opt).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await nav.getByRole('button', { name: 'Semua', exact: true }).click();
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(page.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeVisible();
+  });
+
+  test('toggle Grid/List tersimpan setelah reload', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+    await expect(page.locator('.cards .card')).toHaveCount(11);
+
+    await page.getByRole('button', { name: 'Tampilan list' }).click();
+    await expect(page.locator('.rows .row')).toHaveCount(11);
+    await expect(page.locator('.row').first()).toContainText('Rekap Penjualan Q4');
+    await expect(page.locator('.panel-list-fade')).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('.rows .row')).toHaveCount(11);
+    await expect(page.locator('.card')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tampilan list' })).toHaveAttribute('aria-pressed', 'true');
+
+    // List selection via click, then Enter opens nothing harmful for links (checked separately).
+    await page.locator('.row', { hasText: 'Anggaran Operasional 2027' }).click();
+    await expect(page.locator('.row.is-selected .row-name')).toHaveText('Anggaran Operasional 2027');
+
+    await page.getByRole('button', { name: 'Tampilan grid' }).click();
+    await expect(page.locator('.cards .card')).toHaveCount(11);
+  });
+
+  test('pencarian, dropdown, tab notch, dan empty state', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+    const search = page.getByRole('textbox', { name: 'Cari spreadsheet' });
+
+    await search.fill('zzz-tidak-ada');
+    await expect(page.locator('.empty-title')).toHaveText('Tidak ada spreadsheet yang cocok');
+    await expect(page.locator('.card')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Semua · 0' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeDisabled();
+    await expect(page.locator('.filter-count')).toHaveText('1');
+
+    await page.locator('.empty').getByRole('button', { name: 'Reset filter' }).click();
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(search).toHaveValue('');
+    await expect(page.locator('.filter-count')).toHaveText('0');
+
+    // Debounced search + notch counts after view+search+filters, before the notch filter.
+    await search.fill('hr');
+    await expect(page.getByRole('tab', { name: 'Semua · 3' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Terverifikasi · 2' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'File Hilang · 1' })).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(3);
+    await expect(page.locator('.filter-count')).toHaveText('1');
+
+    await page.getByRole('tab', { name: 'Terverifikasi · 2' }).click();
+    await expect(page.locator('.card')).toHaveCount(2);
+    await page.getByRole('tab', { name: 'File Hilang · 1' }).click();
+    await expect(page.locator('.card')).toHaveCount(1);
+    await expect(page.locator('.card-name')).toHaveText('Rekap Lembur November');
+    // The notch filter is not counted in the active filter badge.
+    await expect(page.locator('.filter-count')).toHaveText('1');
+
+    await page.getByRole('button', { name: 'Hapus pencarian' }).click();
+    await expect(page.locator('.card')).toHaveCount(2);
+    await expect(page.getByRole('tab', { name: 'Semua · 11' })).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Semua · 11' }).click();
+    const statusFilter = page.getByRole('combobox', { name: 'Filter status', exact: true });
+    await statusFilter.click();
+    const statusList = page.getByRole('listbox', { name: 'Filter status', exact: true });
+    await expect(page.locator('.select-menu')).toBeVisible();
+    await expect(statusFilter).toHaveAttribute('aria-expanded', 'true');
+    await expect(statusList.getByRole('option', { name: 'File hilang', exact: true })).toHaveAttribute('aria-selected', 'false');
+    await statusList.getByRole('option', { name: 'File hilang', exact: true }).click();
+    await expect(page.locator('.select-menu')).toHaveCount(0);
+    await expect(statusFilter).toContainText('File hilang');
+    await expect(page.locator('.card')).toHaveCount(2);
+    await expect(page.locator('.filter-count')).toHaveText('1');
+
+    await pickFilter(page, 'Filter pekerjaan', 'Manajemen Stok');
+    await expect(page.getByRole('combobox', { name: 'Filter pekerjaan', exact: true })).toContainText('Manajemen Stok');
+    await expect(page.locator('.card')).toHaveCount(1);
+    await expect(page.locator('.filter-count')).toHaveText('2');
+    await expect(page.locator('.card-name')).toHaveText('Stok Gudang 2025');
+    // Job chip in the KPI card toggles the same job filter off.
+    await page.getByRole('button', { name: /^Filter pekerjaan Manajemen Stok/ }).click();
+    await expect(page.locator('.filter-count')).toHaveText('1');
+    await page.getByRole('button', { name: 'Reset filter' }).click();
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(page.locator('.filter-count')).toHaveText('0');
+    await expect(statusFilter).toContainText('Semua status');
+    await expect(page.getByRole('combobox', { name: 'Filter pekerjaan', exact: true })).toContainText('Semua pekerjaan');
+  });
+
+  test('dropdown kustom: keyboard filter dan saran pekerjaan di formulir', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    // Filter pekerjaan: dibuka lewat keyboard, panah menyorot opsi, Esc menutup tanpa mengubah filter.
+    const jobFilter = page.getByRole('combobox', { name: 'Filter pekerjaan', exact: true });
+    await jobFilter.focus();
+    await page.keyboard.press('ArrowDown');
+    const jobList = page.getByRole('listbox', { name: 'Filter pekerjaan', exact: true });
+    await expect(jobList).toBeVisible();
+    await expect(jobList.getByRole('option', { name: 'Semua pekerjaan', exact: true })).toHaveClass(/is-active/);
+    await page.keyboard.press('ArrowDown');
+    await expect(jobList.getByRole('option', { name: 'Administrasi HR', exact: true })).toHaveClass(/is-active/);
+    await page.keyboard.press('Escape');
+    await expect(jobList).toHaveCount(0);
+    await expect(page.locator('.card')).toHaveCount(11);
+
+    // Klik opsi menerapkan filter: daftar tertutup dan nilai tampil di tombol.
+    await jobFilter.click();
+    await expect(jobList).toBeVisible();
+    await jobList.getByRole('option', { name: 'Anggaran 2027', exact: true }).click();
+    await expect(jobList).toHaveCount(0);
+    await expect(jobFilter).toContainText('Anggaran 2027');
+    await expect(page.locator('.card')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Reset filter' }).click();
+    await expect(page.locator('.card')).toHaveCount(11);
+
+    // Formulir: klik bidang pekerjaan membuka daftar saran kustom (bukan datalist bawaan).
+    await page.getByRole('button', { name: 'Tambah spreadsheet' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tambah Spreadsheet' });
+    const jobInput = dialog.getByRole('combobox', { name: 'Pekerjaan / proyek', exact: true });
+    const suggest = page.locator('.job-suggest');
+    await jobInput.click();
+    await expect(suggest).toBeVisible();
+    await expect(suggest.getByRole('option')).toHaveCount(6);
+    await jobInput.fill('angg');
+    await expect(suggest.getByRole('option')).toHaveCount(1);
+    await suggest.getByRole('option', { name: 'Anggaran 2027', exact: true }).click();
+    await expect(jobInput).toHaveValue('Anggaran 2027');
+    await expect(suggest).toHaveCount(0);
+    // Nama yang sudah persis ada atau nama baru tanpa kecocokan tidak menutupi kontrol di bawahnya.
+    await jobInput.fill('Anggaran 2027');
+    await expect(suggest).toHaveCount(0);
+    await jobInput.fill('Proyek Baru Sekali');
+    await expect(suggest).toHaveCount(0);
+    // Esc saat daftar saran terbuka hanya menutup daftar, bukan formulir.
+    await jobInput.fill('ang');
+    await expect(suggest).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(suggest).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Batal' }).click();
+    const discard = page.getByRole('alertdialog', { name: 'Tutup formulir?' });
+    await discard.getByRole('button', { name: 'Buang perubahan' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.card')).toHaveCount(11);
+  });
+
+  test('tambah, duplikat, edit, lalu hapus entri', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    // --- Tambah (link) ---
+    await page.getByRole('button', { name: 'Tambah spreadsheet' }).click();
+    const add = page.getByRole('dialog', { name: 'Tambah Spreadsheet' });
+    await expect(add).toBeVisible();
+    await expect(add.getByLabel('Nama spreadsheet')).toBeFocused();
+    await add.getByLabel('Nama spreadsheet').fill('E2E Anggaran');
+    await add.getByLabel('Pekerjaan / proyek').fill('Anggaran 2027');
+    // Nama pekerjaan yang sudah lengkap menutup daftar saran sehingga toggle Link tetap bisa diklik.
+    await expect(page.locator('#sf-jobs-list')).toHaveCount(0);
+    await add.getByRole('button', { name: 'Link', exact: true }).click();
+    await add.getByLabel('Path file / URL').fill('https://example.com/e2e-anggaran');
+    await add.getByLabel('Tag').fill('e2e, anggaran,');
+    await expect(add.getByRole('button', { name: 'Hapus tag e2e' })).toBeVisible();
+    await expect(add.getByRole('button', { name: 'Hapus tag anggaran' })).toBeVisible();
+    await add.getByLabel('Catatan').fill('Dibuat oleh pengujian end-to-end.');
+    await add.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('“E2E Anggaran” ditambahkan ke katalog');
+    await expect(page.locator('.card')).toHaveCount(12);
+    await expect(page.locator('.card.is-selected .card-name')).toHaveText('E2E Anggaran');
+    await expect(page.locator('.card.is-selected .card-job')).toHaveText('Anggaran 2027');
+    await expect(page.locator('.card.is-selected .card-status')).toHaveText('Link');
+    await expect(page.locator('.card.is-selected .card-stat')).toHaveText('Belum dibuka');
+    await expect(kpiValue(page, 'Total Spreadsheet')).toHaveAttribute('aria-label', '12');
+    await expect(page.locator('.card.is-selected .pip.is-done')).toHaveCount(5);
+
+    // --- Validasi sisi klien: form kosong ---
+    await page.keyboard.press('n');
+    const add2 = page.getByRole('dialog', { name: 'Tambah Spreadsheet' });
+    await expect(add2).toBeVisible();
+    await add2.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(add2.locator('#sf-name-err')).toHaveText('Nama spreadsheet wajib diisi.');
+    await expect(add2.locator('#sf-job-err')).toHaveText('Pekerjaan / proyek wajib diisi.');
+    await expect(add2.locator('#sf-location-err')).toHaveText('Path file wajib diisi.');
+    await expect(add2.getByLabel('Nama spreadsheet')).toBeFocused();
+
+    // --- Duplikat lokasi → konfirmasi inline ---
+    await add2.getByLabel('Nama spreadsheet').fill('E2E Duplikat');
+    await add2.getByLabel('Pekerjaan / proyek').fill('Pekerjaan Lain');
+    await add2.getByRole('button', { name: 'Link', exact: true }).click();
+    await add2.getByLabel('Path file / URL').fill('https://example.com/e2e-anggaran');
+    await add2.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    const warn = add2.getByRole('alert');
+    await expect(warn).toContainText('Sudah tercatat sebagai E2E Anggaran untuk pekerjaan Anggaran 2027.');
+    await expect(warn.getByRole('button', { name: 'Tetap simpan' })).toBeFocused();
+    await warn.getByRole('button', { name: 'Batal' }).click();
+    await expect(add2.getByRole('alert')).toHaveCount(0);
+    await expect(add2.locator('.modal-callout')).toBeVisible();
+    // --- Tutup formulir kotor → konfirmasi di dalam UI (bukan dialog bawaan browser) ---
+    await add2.getByRole('button', { name: 'Batal' }).click();
+    const discard = page.getByRole('alertdialog', { name: 'Tutup formulir?' });
+    await expect(discard).toBeVisible();
+    await expect(discard).toContainText('Isian formulir belum disimpan dan akan hilang kalau formulir ditutup.');
+    await expect(discard).toContainText('Data yang sudah tersimpan di katalog tidak terpengaruh.');
+    await expect(discard.getByRole('button', { name: 'Kembali mengedit' })).toBeFocused();
+    // The form stays underneath but is hidden from assistive tech while the confirmation is open.
+    await expect(page.locator('.modal')).toHaveAttribute('aria-hidden', 'true');
+    await discard.getByRole('button', { name: 'Kembali mengedit' }).click();
+    await expect(discard).toHaveCount(0);
+    await expect(add2).toBeVisible();
+    await expect(add2.getByLabel('Nama spreadsheet')).toHaveValue('E2E Duplikat');
+    await expect(add2.getByLabel('Path file / URL')).toHaveValue('https://example.com/e2e-anggaran');
+
+    // Escape with the confirmation open dismisses only the confirmation and returns focus to the form.
+    await add2.getByRole('button', { name: 'Tutup formulir' }).click();
+    await expect(discard).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(discard).toHaveCount(0);
+    await expect(add2).toBeVisible();
+    await expect(add2.getByLabel('Nama spreadsheet')).toBeFocused();
+
+    await add2.getByRole('button', { name: 'Batal' }).click();
+    await expect(discard).toBeVisible();
+    await discard.getByRole('button', { name: 'Buang perubahan' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.locator('.card')).toHaveCount(12);
+
+    // --- Edit ---
+    const card = page.locator('.card', { hasText: 'E2E Anggaran' });
+    await card.getByRole('button', { name: 'Edit spreadsheet' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
+    await expect(edit).toBeVisible();
+    await expect(edit.getByLabel('Nama spreadsheet')).toHaveValue('E2E Anggaran');
+    await expect(edit.locator('.tag-chip-text')).toHaveText(['e2e', 'anggaran']);
+    await expect(edit.getByText(/Dibuat .* · Diperbarui .* · Dibuka 0×/)).toBeVisible();
+    await edit.getByLabel('Nama spreadsheet').fill('E2E Anggaran Revisi');
+    await edit.getByLabel('Catatan').fill('');
+    await edit.getByRole('button', { name: 'Hapus tag e2e' }).click();
+    await edit.getByRole('button', { name: 'Simpan Perubahan' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Perubahan disimpan');
+    await expect(page.locator('.card')).toHaveCount(12);
+    await expect(page.locator('.card.is-selected .card-name')).toHaveText('E2E Anggaran Revisi');
+    // 4/5 criteria: the "anggaran" tag remains, only Catatan is now empty (todo, not error).
+    await expect(page.locator('.card.is-selected .pip.is-todo')).toHaveCount(1);
+    await expect(page.locator('.card.is-selected .pips-count')).toHaveText('4/5');
+    await expect(page.locator('.card.is-selected .card-tags .tag-chip')).toHaveText(['anggaran']);
+
+    // --- Hapus ---
+    await page.locator('.card.is-selected').getByRole('button', { name: 'Hapus spreadsheet' }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Hapus spreadsheet ini?' });
+    await expect(confirm).toContainText('E2E Anggaran Revisi');
+    await expect(confirm).toContainText('File asli di disk/link tidak tersentuh.');
+    await confirm.getByRole('button', { name: 'Hapus permanen' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Spreadsheet dihapus');
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(page.locator('.card', { hasText: 'E2E Anggaran' })).toHaveCount(0);
+
+    const remaining = await listItems(page.request);
+    expect(remaining).toHaveLength(11);
+    expect(remaining.some((it) => it.name.startsWith(E2E_PREFIX))).toBe(false);
+  });
+
+  test('Perbaiki membuka mode edit dengan fokus di path', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+    await page.getByRole('navigation', { name: 'Tampilan utama' }).getByRole('button', { name: 'Perlu Dicek' }).click();
+    const card = page.locator('.card', { hasText: 'Rekap Lembur November' });
+    await card.getByRole('button', { name: /Perbaiki lokasi/ }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
+    await expect(edit).toBeVisible();
+    await expect(edit.getByLabel('Path file')).toHaveValue('C:\\Users\\lenovo\\Documents\\Kerja\\HR\\rekap-lembur-november.xlsx');
+    await expect(edit.getByLabel('Path file')).toBeFocused();
+    await edit.getByRole('button', { name: 'Batal' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('salin lokasi menaruh path di clipboard dan menampilkan toast', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    const card = page.locator('.card', { hasText: 'Anggaran Operasional 2027' });
+    await card.getByRole('button', { name: 'Salin lokasi' }).click();
+    await expect(page.locator('.toast-text')).toHaveText('Lokasi disalin');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toBe('https://docs.google.com/spreadsheets/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ2027/edit');
+    // Copying does not change the selection.
+    await expect(page.locator('.card.is-selected .card-name')).toHaveText('Rekap Penjualan Q4');
+  });
+
+  test('Cek lokasi memverifikasi ulang dan melaporkan hasil', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+    await page.getByRole('button', { name: 'Cek lokasi' }).click();
+    await expect(page.locator('.toast-text')).toHaveText('Verifikasi selesai · 9 lokasi sehat, 2 file hilang.');
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(page.locator('.card.is-missing')).toHaveCount(2);
+  });
+
+  test('drawer: Aktivitas, Data & Backup, Tentang', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    const drawer = await openDrawerTab(page, 'Aktivitas');
+    await expect(drawer.getByRole('heading', { name: 'Aktivitas', level: 2 })).toBeVisible();
+    await expect(drawer.getByText('5 TERAKHIR DIBUKA')).toBeVisible();
+    await expect(drawer.getByText('5 PALING SERING DIBUKA')).toBeVisible();
+    await expect(drawer.getByText('PERLU DICEK · FILE HILANG')).toBeVisible();
+    await expect(drawer.locator('.d-row')).toHaveCount(5 + 5 + 2);
+    await expect(drawer.locator('.drawer-footer')).toHaveText('Dihitung langsung dari database · 11 entri');
+
+    await drawer.getByRole('tab', { name: 'Data & Backup' }).click();
+    await expect(drawer.getByRole('heading', { name: 'Data & Backup', level: 2 })).toBeVisible();
+    await expect(drawer.getByText('Postgres · Supabase · per workspace')).toBeVisible();
+    await expect(drawer.locator('.d-kv').first()).toContainText('11 entri');
+
+    await drawer.getByRole('tab', { name: 'Tentang' }).click();
+    await expect(drawer.getByText('Versi 1.0.0 · Supabase Postgres · tanpa akun')).toBeVisible();
+    await expect(drawer.getByText('RUMUS KESIAPAN KOLEKSI')).toBeVisible();
+    await expect(drawer.locator('.d-shortcut')).toHaveCount(6);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.drawer')).toHaveCount(0);
+
+    // "?" opens the Tentang drawer directly.
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog', { name: 'Tentang' })).toBeVisible();
+    await page.getByRole('button', { name: 'Tutup panel' }).click();
+    await expect(page.locator('.drawer')).toHaveCount(0);
+  });
+
+  test('ekspor backup JSON lalu impor mode merge', async ({ page, request }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    const drawer = await openDrawerTab(page, 'Data & Backup');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      drawer.getByRole('button', { name: 'Ekspor JSON' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^sheetfinder-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    const backupPath = path.join(TMP_DIR, 'downloaded-backup.json');
+    await download.saveAs(backupPath);
+    const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+    expect(backup.app).toBe('sheetfinder');
+    expect(backup.version).toBe(1);
+    expect(backup.items).toHaveLength(11);
+    expect(backup.items[0]).not.toHaveProperty('id');
+    // Managed jobs (including ones no entry uses) travel with the backup.
+    expect(backup.jobs).toEqual([
+      'Administrasi HR', 'Anggaran 2027', 'Laporan Penjualan Q4',
+      'Manajemen Stok', 'Produksi & HPP', 'Reimbursement',
+    ]);
+    await expect(page.locator('.toast-text')).toContainText('Backup JSON diunduh · sheetfinder-backup-');
+    await drawer.getByRole('button', { name: 'Tutup panel' }).click();
+
+    // Prepare a backup with one new link and one duplicate (existing location) + one invalid entry.
+    const existing = (await listItems(request)).find((it) => it.locationPath.startsWith('https://'));
+    expect(existing).toBeTruthy();
+    const importFile = path.join(TMP_DIR, 'import-backup.json');
+    fs.writeFileSync(importFile, JSON.stringify({
+      app: 'sheetfinder',
+      version: 1,
+      exported_at: new Date().toISOString(),
+      items: [
+        {
+          name: 'E2E Impor', job: 'Anggaran 2027', location_type: 'link',
+          location: 'https://example.com/e2e-impor', tags: ['impor', 'e2e'], notes: 'Dari backup uji.', open_count: 3,
+        },
+        // Same location as an existing entry → skipped (merge mode never overwrites).
+        { name: 'Duplikat', job: 'Apa saja', location_type: 'link', location: existing!.locationPath, tags: [], notes: '' },
+        { name: '', job: 'Tanpa nama', location_type: 'link', location: 'https://example.com/tidak-valid', tags: [], notes: '' },
+      ],
+    }));
+
+    const drawer2 = await openDrawerTab(page, 'Data & Backup');
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      drawer2.getByRole('button', { name: 'Impor JSON' }).click(),
+    ]);
+    await chooser.setFiles(importFile);
+
+    const confirm = page.getByRole('alertdialog', { name: 'Impor backup JSON?' });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('import-backup.json');
+    await expect(confirm).toContainText('3 entri');
+    await expect(confirm).toContainText('Mode merge');
+    await expect(page.locator('.drawer')).toHaveCount(0);
+    await confirm.getByRole('button', { name: 'Impor 3 entri' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Impor selesai · 1 ditambah, 1 dilewati, 1 tidak valid.');
+    await expect(page.locator('.card')).toHaveCount(12);
+    await expect(page.locator('.card', { hasText: 'E2E Impor' })).toHaveCount(1);
+
+    const imported = (await listItems(request)).find((it) => it.name === 'E2E Impor');
+    expect(imported).toMatchObject({ job: 'Anggaran 2027', locationPath: 'https://example.com/e2e-impor', openCount: 3, sourceType: 'link', driveFileId: null, locationStatus: 'link' });
+
+    // Importing a file that is not a SheetFinder backup shows an error toast and changes nothing.
+    const badFile = path.join(TMP_DIR, 'bukan-backup.json');
+    fs.writeFileSync(badFile, JSON.stringify({ app: 'aplikasi-lain', items: [] }));
+    const drawer3 = await openDrawerTab(page, 'Data & Backup');
+    const [chooser2] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      drawer3.getByRole('button', { name: 'Impor JSON' }).click(),
+    ]);
+    await chooser2.setFiles(badFile);
+    await expect(page.locator('.toast-text')).toContainText('File ini bukan backup SheetFinder. Pilih file hasil Ekspor JSON dari SheetFinder.');
+    await expect(page.locator('.card')).toHaveCount(12);
+  });
+
+  test('membuka link: tab baru terbuka dan jumlah dibuka bertambah', async ({ page, context, request }) => {
+    const created = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Link Buka', job: 'Anggaran 2027', sourceType: 'link',
+        locationPath: 'http://127.0.0.1:3210/api/health', tags: [], notes: '',
+      },
+    });
+    expect(created.status()).toBe(201);
+
+    await gotoSeeded(page);
+    await waitForReady(page, 12);
+    const card = page.locator('.card', { hasText: 'E2E Link Buka' });
+    await expect(card).toBeVisible();
+    await expect(card.locator('.card-stat')).toHaveText('Belum dibuka');
+
+    const [popup] = await Promise.all([
+      context.waitForEvent('page'),
+      card.getByRole('button', { name: 'Buka E2E Link Buka' }).click(),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    expect(popup.url()).toBe('http://127.0.0.1:3210/api/health');
+    expect(await popup.textContent('body')).toContain('"ok":true');
+    await popup.close();
+
+    await expect(card).toHaveClass(/is-selected/);
+    await expect(card.locator('.card-stat')).toHaveText('Baru saja · 1×');
+    const updated = (await listItems(request)).find((it) => it.name === 'E2E Link Buka');
+    expect(updated?.openCount).toBe(1);
+    expect(updated?.lastOpenedAt).toBeTruthy();
+  });
+
+  test('kelola pekerjaan: tambah, ganti nama, lalu hapus pekerjaan yang belum dipakai', async ({ page, request }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    await page.getByRole('button', { name: 'Kelola daftar pekerjaan' }).click();
+    const modal = page.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+    await expect(modal).toBeVisible();
+    await expect(modal.getByLabel('Tambah pekerjaan')).toBeFocused();
+    await expect(modal.locator('.job-row')).toHaveCount(6);
+    await expect(modal.locator('.job-row', { hasText: 'Administrasi HR' })).toContainText('3 spreadsheet');
+    await expect(modal.locator('.jobs-summary')).toHaveText('6 pekerjaan · 6 dipakai');
+
+    // --- Tambah (validasi klien, lalu sukses) ---
+    const addInput = modal.getByLabel('Tambah pekerjaan');
+    const addButton = modal.getByRole('button', { name: 'Tambah', exact: true });
+    await addButton.click();
+    await expect(modal.getByRole('alert')).toContainText('Nama pekerjaan wajib diisi.');
+    await addInput.fill('e2e proyek');
+    await addButton.click();
+    await expect(page.locator('.toast-text')).toHaveText('Pekerjaan “e2e proyek” ditambahkan');
+    await expect(modal.locator('.job-row')).toHaveCount(7);
+    await expect(modal.locator('.job-row', { hasText: 'e2e proyek' })).toContainText('Belum dipakai');
+    await expect(modal.locator('.jobs-summary')).toHaveText('7 pekerjaan · 6 dipakai');
+    await expect(addInput).toHaveValue('');
+
+    // Duplikat (tanpa peduli huruf besar/kecil) ditolak inline.
+    await addInput.fill('E2E PROYEK');
+    await addButton.click();
+    await expect(modal.getByRole('alert')).toContainText('Pekerjaan “e2e proyek” sudah ada.');
+    await addInput.fill('');
+
+    // --- Ganti nama inline ---
+    const row = modal.locator('.job-row', { hasText: 'e2e proyek' });
+    await row.getByRole('button', { name: 'Ganti nama e2e proyek' }).click();
+    const renameInput = modal.getByLabel('Nama baru untuk e2e proyek');
+    await expect(renameInput).toHaveValue('e2e proyek');
+    await expect(renameInput).toBeFocused();
+    // Escape only cancels the rename; the dialog stays open.
+    await page.keyboard.press('Escape');
+    await expect(renameInput).toHaveCount(0);
+    await expect(modal).toBeVisible();
+
+    await row.getByRole('button', { name: 'Ganti nama e2e proyek' }).click();
+    const renameInput2 = modal.getByLabel('Nama baru untuk e2e proyek');
+    await renameInput2.fill('E2E Proyek Q1');
+    await renameInput2.press('Enter');
+    await expect(page.locator('.toast-text')).toHaveText('Pekerjaan “e2e proyek” diganti nama menjadi “E2E Proyek Q1”');
+    await expect(modal.locator('.job-row', { hasText: 'E2E Proyek Q1' })).toContainText('Belum dipakai');
+
+    // Tutup dialog: dropdown filter dan saran isian formulir memuat nama baru, nama lama hilang.
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    const jobFilter = page.getByRole('combobox', { name: 'Filter pekerjaan', exact: true });
+    await jobFilter.click();
+    const jobFilterList = page.getByRole('listbox', { name: 'Filter pekerjaan', exact: true });
+    await expect(jobFilterList).toBeVisible();
+    // 6 pekerjaan awal + 1 pekerjaan baru + opsi "Semua pekerjaan".
+    await expect(jobFilterList.getByRole('option')).toHaveCount(8);
+    await expect(jobFilterList.getByRole('option', { name: 'E2E Proyek Q1', exact: true })).toHaveCount(1);
+    await expect(jobFilterList.getByRole('option', { name: 'e2e proyek', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(jobFilterList).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Tambah spreadsheet' }).click();
+    const addDialog = page.getByRole('dialog', { name: 'Tambah Spreadsheet' });
+    await expect(addDialog).toBeVisible();
+    await addDialog.getByRole('button', { name: 'Tampilkan saran pekerjaan' }).click();
+    const suggest = page.locator('#sf-jobs-list');
+    await expect(suggest).toBeVisible();
+    await expect(suggest.getByRole('option')).toHaveCount(7);
+    await expect(suggest.getByRole('option', { name: 'E2E Proyek Q1', exact: true })).toHaveCount(1);
+    // Esc pertama menutup daftar saran; Esc kedua menutup formulir.
+    await page.keyboard.press('Escape');
+    await expect(suggest).toHaveCount(0);
+    await expect(addDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(addDialog).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Kelola daftar pekerjaan' }).click();
+    await expect(modal).toBeVisible();
+
+    // --- Hapus pekerjaan yang belum dipakai: konfirmasi di dalam UI ---
+    const rowQ1 = modal.locator('.job-row', { hasText: 'E2E Proyek Q1' });
+    await rowQ1.getByRole('button', { name: 'Hapus E2E Proyek Q1' }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('tidak dipakai spreadsheet mana pun');
+    await expect(confirm.getByLabel('Pindahkan ke')).toHaveCount(0);
+    // The jobs dialog stays mounted underneath but is hidden from assistive tech.
+    await expect(page.locator('.jobs-modal')).toHaveAttribute('aria-hidden', 'true');
+    await expect(confirm.getByRole('button', { name: 'Batal' })).toBeFocused();
+
+    // Batal mempertahankan pekerjaan dan mengembalikan fokus ke dialog.
+    await confirm.getByRole('button', { name: 'Batal' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(modal).toBeVisible();
+    await expect(rowQ1).toBeVisible();
+    await expect(page.locator('.jobs-modal')).not.toHaveAttribute('aria-hidden', 'true');
+
+    await rowQ1.getByRole('button', { name: 'Hapus E2E Proyek Q1' }).click();
+    const confirm2 = page.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    await confirm2.getByRole('button', { name: 'Hapus pekerjaan', exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Pekerjaan “E2E Proyek Q1” dihapus');
+    await expect(modal.locator('.job-row')).toHaveCount(6);
+    await expect(modal.locator('.job-row', { hasText: 'E2E Proyek Q1' })).toHaveCount(0);
+
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Kelola daftar pekerjaan' })).toBeFocused();
+
+    // Nama yang dihapus juga hilang dari dropdown filter (6 pekerjaan + "Semua pekerjaan").
+    await jobFilter.click();
+    await expect(jobFilterList.getByRole('option')).toHaveCount(7);
+    await expect(jobFilterList.getByRole('option', { name: 'E2E Proyek Q1', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    const res = await request.get('/api/jobs', { headers: apiHeaders });
+    const { jobs } = (await res.json()) as { jobs: Array<{ name: string }> };
+    expect(jobs.map((j) => j.name)).toEqual([
+      'Administrasi HR', 'Anggaran 2027', 'Laporan Penjualan Q4',
+      'Manajemen Stok', 'Produksi & HPP', 'Reimbursement',
+    ]);
+  });
+
+  test('kelola pekerjaan: hapus pekerjaan terpakai memindahkan spreadsheet lebih dulu', async ({ page, request }) => {
+    const created = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Pindah Job', job: 'E2E Proyek Pindah', sourceType: 'link',
+        locationPath: 'https://example.com/e2e-pindah-job', tags: ['e2e'], notes: 'Uji pindah pekerjaan.',
+      },
+    });
+    expect(created.status()).toBe(201);
+
+    await gotoSeeded(page);
+    await waitForReady(page, 12);
+    await pickFilter(page, 'Filter pekerjaan', 'E2E Proyek Pindah');
+    await expect(page.locator('.card')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Kelola daftar pekerjaan' }).click();
+    const modal = page.getByRole('dialog', { name: 'Kelola Pekerjaan' });
+    const row = modal.locator('.job-row', { hasText: 'E2E Proyek Pindah' });
+    await expect(row).toContainText('1 spreadsheet');
+
+    await row.getByRole('button', { name: 'Hapus E2E Proyek Pindah' }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    await expect(confirm).toContainText('masih dipakai 1 spreadsheet');
+    await expect(confirm).toContainText('Spreadsheet tidak dihapus — hanya pekerjaannya yang dipindahkan.');
+    const target = confirm.getByLabel('Pindahkan ke');
+    await expect(target).toHaveValue('Administrasi HR');
+    await expect(target.locator('option', { hasText: 'E2E Proyek Pindah' })).toHaveCount(0);
+
+    // Batal tidak memindahkan apa pun.
+    await confirm.getByRole('button', { name: 'Batal' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(row).toContainText('1 spreadsheet');
+
+    await row.getByRole('button', { name: 'Hapus E2E Proyek Pindah' }).click();
+    const confirm2 = page.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
+    await confirm2.getByLabel('Pindahkan ke').selectOption('Anggaran 2027');
+    await confirm2.getByRole('button', { name: 'Pindahkan & hapus' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText(
+      'Pekerjaan “E2E Proyek Pindah” dihapus · 1 spreadsheet dipindahkan ke “Anggaran 2027”',
+    );
+    await expect(modal.locator('.job-row', { hasText: 'E2E Proyek Pindah' })).toHaveCount(0);
+    await expect(modal.locator('.job-row', { hasText: 'Anggaran 2027' })).toContainText('3 spreadsheet');
+
+    // Filter yang menunjuk pekerjaan terhapus dibersihkan dan spreadsheet yang dipindah tetap tampil.
+    await expect(page.getByRole('combobox', { name: 'Filter pekerjaan', exact: true })).toContainText('Semua pekerjaan');
+    await expect(page.locator('.card')).toHaveCount(12);
+    await expect(page.locator('.card', { hasText: 'E2E Pindah Job' }).locator('.card-job')).toHaveText('Anggaran 2027');
+    await expect(page.locator('.filter-count')).toHaveText('0');
+
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+
+    const items = await listItems(request);
+    expect(items.find((it) => it.name === 'E2E Pindah Job')?.job).toBe('Anggaran 2027');
+    const jobsRes = await request.get('/api/jobs', { headers: apiHeaders });
+    const { jobs } = (await jobsRes.json()) as { jobs: Array<{ name: string; count: number }> };
+    expect(jobs.some((j) => j.name === 'E2E Proyek Pindah')).toBe(false);
+    expect(jobs.find((j) => j.name === 'Anggaran 2027')?.count).toBe(3);
+  });
+
+  test('pintasan keyboard: panah, Ctrl+F, N, Esc, Enter', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+    const selectedName = () => page.locator('.card.is-selected .card-name');
+
+    await page.keyboard.press('ArrowRight');
+    await expect(selectedName()).toHaveText('Anggaran Operasional 2027');
+    await page.keyboard.press('ArrowDown');
+    await expect(selectedName()).toHaveText('Checklist Onboarding');
+    await page.keyboard.press('ArrowUp');
+    await expect(selectedName()).toHaveText('Anggaran Operasional 2027');
+    await page.keyboard.press('ArrowLeft');
+    await expect(selectedName()).toHaveText('Rekap Penjualan Q4');
+    await page.keyboard.press('End');
+    await expect(selectedName()).toHaveText('Stok Gudang 2025');
+    await page.keyboard.press('Home');
+    await expect(selectedName()).toHaveText('Rekap Penjualan Q4');
+
+    // Enter on a missing entry opens the edit modal focused on the path (never launches anything).
+    await page.keyboard.press('End');
+    await expect(selectedName()).toHaveText('Stok Gudang 2025');
+    await page.keyboard.press('Enter');
+    const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
+    await expect(edit).toBeVisible();
+    await expect(edit.getByLabel('Path file')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Ctrl+F focuses the search; Escape inside the field clears the query only.
+    await page.keyboard.press('Control+f');
+    const search = page.getByRole('textbox', { name: 'Cari spreadsheet' });
+    await expect(search).toBeFocused();
+    await page.keyboard.type('stok');
+    await expect(page.locator('.card')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(page.locator('.card')).toHaveCount(11);
+
+    // "/" focuses the search too, then blur before testing single-letter shortcuts.
+    await search.blur();
+    await page.keyboard.press('/');
+    await expect(search).toBeFocused();
+    await search.blur();
+
+    await page.keyboard.press('n');
+    await expect(page.getByRole('dialog', { name: 'Tambah Spreadsheet' })).toBeVisible();
+     await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('workspace tanpa akun: kunjungan pertama membuat workspace, link ?w= dipakai, reset lewat alertdialog', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+    // --- Kunjungan pertama: belum ada id tersimpan → POST /api/workspace/init, id disimpan di localStorage.
+    const initCalls: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/workspace/init')) initCalls.push(r.url()); });
+    await page.goto('/');
+    await expect(page.locator('.ws-screen')).toHaveCount(0);
+    // Workspace baru masih kosong → empty state, tanpa error.
+    await expect(page.locator('.empty-title')).toHaveText('Belum ada spreadsheet tercatat');
+    await expect(page.locator('.card')).toHaveCount(0);
+    expect(initCalls).toHaveLength(1);
+    const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('sheetfinder.workspace.v1') || 'null'));
+    expect(stored?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    const freshId = stored.id as string;
+    expect(freshId).not.toBe(E2E_WORKSPACE_ID);
+    // Semua permintaan data memakai header X-Workspace-Id berisi id baru itu.
+    const listHeaders = await page.evaluate(async (id) => {
+      const res = await fetch('/api/spreadsheets', { headers: { 'X-Workspace-Id': id } });
+      return { status: res.status, body: await res.json() };
+    }, freshId);
+    expect(listHeaders.status).toBe(200);
+    expect(listHeaders.body.items).toHaveLength(0);
+
+    // --- Salin Link Workspace: clipboard berisi origin + ?w=<id>, toast tampil.
+    await page.getByRole('button', { name: 'Salin Link Workspace' }).click();
+    await expect(page.locator('.toast-text')).toHaveText('Link workspace disalin — buka di perangkat lain untuk melihat data yang sama.');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toBe(`${new URL(page.url()).origin}/?w=${freshId}`);
+
+    // --- Reload memakai id yang sama (tidak init ulang).
+    await page.reload();
+    await expect(page.locator('.empty-title')).toHaveText('Belum ada spreadsheet tercatat');
+    expect(initCalls).toHaveLength(1);
+
+    // --- Buka link workspace berskema: ?w=<E2E_WORKSPACE_ID> → workspace berganti, param dibersihkan, toast tampil.
+    await page.goto(`/?w=${E2E_WORKSPACE_ID}`);
+    await expect(page.locator('.toast-text')).toHaveText('Workspace dari link diterapkan');
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(page.locator('.card.is-selected .card-name')).toHaveText('Rekap Penjualan Q4');
+    expect(new URL(page.url()).search).toBe('');
+    const storedAfterLink = await page.evaluate(() => JSON.parse(window.localStorage.getItem('sheetfinder.workspace.v1') || 'null'));
+    expect(storedAfterLink?.id).toBe(E2E_WORKSPACE_ID);
+    await page.getByRole('button', { name: 'Salin Link Workspace' }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(page.url()).origin}/?w=${E2E_WORKSPACE_ID}`);
+
+    // --- Reset Workspace: konfirmasi di dalam UI (role=alertdialog), bukan confirm() bawaan browser.
+    let nativeDialogs = 0;
+    page.on('dialog', async (d) => { nativeDialogs += 1; await d.dismiss(); });
+    await page.getByRole('button', { name: 'Reset workspace' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Reset workspace ini?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(E2E_WORKSPACE_ID);
+    await expect(dialog).toContainText('Data lama tidak dihapus dari database');
+    await expect(dialog.getByRole('button', { name: 'Batal' })).toBeFocused();
+
+    // Batal: workspace tetap sama.
+    await dialog.getByRole('button', { name: 'Batal' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.card')).toHaveCount(11);
+    expect((await page.evaluate(() => JSON.parse(window.localStorage.getItem('sheetfinder.workspace.v1') || 'null')))?.id).toBe(E2E_WORKSPACE_ID);
+
+    // Konfirmasi: workspace baru dibuat, browser pindah ke workspace kosong, data lama tetap di database.
+    await page.getByRole('button', { name: 'Reset workspace' }).click();
+    await page.getByRole('alertdialog', { name: 'Reset workspace ini?' }).getByRole('button', { name: 'Reset workspace' }).click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Workspace baru dibuat');
+    await expect(page.locator('.empty-title')).toHaveText('Belum ada spreadsheet tercatat');
+    await expect(page.locator('.card')).toHaveCount(0);
+    expect(initCalls).toHaveLength(2);
+    const afterReset = await page.evaluate(() => JSON.parse(window.localStorage.getItem('sheetfinder.workspace.v1') || 'null'));
+    expect(afterReset?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(afterReset.id).not.toBe(E2E_WORKSPACE_ID);
+    expect(afterReset.id).not.toBe(freshId);
+    expect(nativeDialogs).toBe(0);
+
+    // Data workspace lama tidak ikut terhapus dan masih bisa dibuka lewat link lama.
+    const oldRes = await page.request.get('/api/spreadsheets', { headers: apiHeaders });
+    expect(oldRes.ok()).toBeTruthy();
+    expect(((await oldRes.json()).items as ApiItem[])).toHaveLength(11);
+  });
+
+  test('validasi link Google Drive dan OneDrive di formulir', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+    await page.getByRole('button', { name: 'Tambah spreadsheet' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tambah Spreadsheet' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Nama spreadsheet').fill('E2E Link Validasi');
+    await dialog.getByLabel('Pekerjaan / proyek').fill('Anggaran 2027');
+    await dialog.getByRole('button', { name: 'Link', exact: true }).click();
+    const url = dialog.getByLabel('Path file / URL');
+    const err = dialog.locator('#sf-location-err');
+
+    // Google Drive tanpa id file → pesan khusus Drive.
+    await url.fill('https://docs.google.com/spreadsheets/');
+    await dialog.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(err).toContainText('Link Google Drive tidak dikenali');
+    await expect(err).toContainText('docs.google.com/spreadsheets/d/');
+
+    // drive.google.com tanpa id juga ditolak dengan pesan Drive.
+    await url.fill('https://drive.google.com/');
+    await dialog.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(err).toContainText('Link Google Drive tidak dikenali');
+
+    // OneDrive hanya host tanpa path → pesan khusus OneDrive.
+    await url.fill('https://onedrive.live.com/');
+    await dialog.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(err).toContainText('Link OneDrive tidak dikenali');
+
+    // 1drv.ms tanpa path juga ditolak.
+    await url.fill('https://1drv.ms/');
+    await dialog.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(err).toContainText('Link OneDrive tidak dikenali');
+
+    // URL Drive valid dengan id → lolos validasi klien dan tersimpan dengan driveFileId.
+    await url.fill('https://docs.google.com/spreadsheets/d/1E2eDriveSheetId1234567890/edit');
+    await expect(err).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('“E2E Link Validasi” ditambahkan ke katalog');
+    await expect(page.locator('.card')).toHaveCount(12);
+    const saved = (await listItems(page.request)).find((it) => it.name === 'E2E Link Validasi');
+    expect(saved).toMatchObject({ sourceType: 'link', driveFileId: '1E2eDriveSheetId1234567890', locationStatus: 'link' });
+  });
+});
