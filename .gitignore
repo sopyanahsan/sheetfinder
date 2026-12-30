@@ -10,3 +10,4 @@ playwright-report/
 tests/.tmp-e2e/
 scripts/out/
 *.log
+.secrets/

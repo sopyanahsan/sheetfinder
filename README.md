@@ -24,7 +24,7 @@ Antarmuka berbahasa Indonesia dan memakai ulang bahasa visual gelap layar penuh 
 
 ## Prasyarat
 
-- **Node.js ≥ 22.18** (dikembangkan dan diuji di Node 26.14). Server berbagi aturan validasi link dengan frontend (`server/link.js` me-re-export `src/lib/link.ts`), jadi Node harus bisa memuat file `.ts` (type stripping bawaan). Tidak ada modul native yang perlu dikompilasi: Postgres lokal untuk pengembangan/pengujian memakai PGlite (WebAssembly), sedangkan produksi memakai `@supabase/supabase-js`.
+- **Node.js ≥ 22.18** (dikembangkan dan diuji di Node 26.14). Server berbagi aturan validasi link dengan frontend lewat `shared/link.js` (JavaScript ESM murni, tipe di `shared/link.d.ts`), sehingga file yang sama dipakai Vite, Node lokal, dan runtime fungsi Vercel tanpa transpile. Tidak ada modul native yang perlu dikompilasi: Postgres lokal untuk pengembangan/pengujian memakai PGlite (WebAssembly), sedangkan produksi memakai `@supabase/supabase-js`.
 - **Windows 10/11** untuk fitur "Buka" file lokal dan "Tampilkan di Explorer" (memakai `powershell.exe` `Start-Process -LiteralPath` dan `explorer.exe /select,`). Server dan UI dapat berjalan di OS lain, tetapi jalur peluncuran di luar Windows belum diuji; di Vercel (tanpa akses disk) file lokal tidak bisa diverifikasi maupun diluncurkan dari server.
 - **Akun Supabase** (gratis) untuk produksi/Vercel. Tanpa kredensial Supabase, `npm run dev`/`npm start`/`npm run seed`/tes memakai PGlite lokal.
 - Browser modern (Chrome/Edge/Firefox) — belum diuji di Safari.
@@ -217,7 +217,8 @@ Bentuk `SpreadsheetItem`: `{ id, name, job, sourceType, locationPath, driveFileI
 api/index.js       entri serverless Vercel (membungkus Express yang sama)
 server/            Express 5 (app.js, repo.js, supabase.js, validate.js, verify.js, launcher.js, export.js, prompt-guard.js, index.js)
   local-supabase.js  host PGlite kompatibel PostgREST untuk dev/tes/seed (bukan untuk Vercel)
-  link.js            shim re-export src/lib/link.ts (validasi link/Drive/workspace yang sama dengan frontend)
+  link.js            shim re-export shared/link.js (validasi link/Drive/workspace yang sama dengan frontend)
+shared/            link.js + link.d.ts — logika bersama frontend/server dalam JS ESM murni (aman untuk runtime Vercel)
 supabase/
   migrations/001_sheetfinder.sql   skema Postgres + RLS + RPC atomik (jalankan di SQL Editor Supabase)
 src/               React 19 + Vite + TypeScript + Tailwind v4
