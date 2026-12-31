@@ -9,7 +9,7 @@ import type { EntryProps } from './GridCard';
 const tagWidth = (tag: string): number => Math.max(28, Math.round(tag.length * 5.0 + 14));
 
 /** Preview row (fluid width, 52px tall) used in List mode. */
-export function ListRow({ item, selected, opening, now, onSelect, onOpen, onFix, onCopy, onEdit, onDelete }: EntryProps) {
+export function ListRow({ item, selected, opening, now, onSelect, onDetail, onOpen, onFix, onCopy, onEdit, onDelete }: EntryProps) {
   const missing = item.locationStatus === 'missing';
   const st = STATUS[item.locationStatus];
   const bw = statusBadgeWidth(st.label, 9, true);
@@ -26,13 +26,14 @@ export function ListRow({ item, selected, opening, now, onSelect, onOpen, onFix,
       data-status={item.locationStatus}
       aria-label={`${item.name} — ${item.job} — ${st.label}`}
       tabIndex={selected ? 0 : -1}
-      onClick={() => onSelect(item.id)}
-      onDoubleClick={() => (missing ? onFix(item) : onOpen(item))}
+      onClick={() => {
+        onSelect(item.id);
+        onDetail(item);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) {
           e.preventDefault();
-          if (missing) onFix(item);
-          else onOpen(item);
+          onDetail(item);
         }
       }}
     >

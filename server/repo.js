@@ -8,6 +8,7 @@
 // statement inside it to that workspace.
 import { dbErrorMessage, isUniqueViolation } from './supabase.js';
 import { rpcSignal, quoteLabel, cleanMessage } from './prompt-guard.js';
+import { TODO_MAX_ITEMS, TODO_TEXT_MAX, todosFromNotes } from '../shared/todos.js';
 
 /** Derived helper (PRD: aturan_turunan.file_ext). */
 export function computeFileExt(sourceType, locationPath) {
@@ -48,6 +49,34 @@ function isoOrNull(value) {
   return Number.isNaN(d.getTime()) ? String(value) : d.toISOString();
 }
 
+/** Normalizes the stored todos jsonb column (also falls back to legacy notes text if needed). */
+function todosOf(row) {
+  let list = [];
+  if (Array.isArray(row.todos)) list = row.todos;
+  else if (typeof row.todos === 'string') {
+    try {
+      const parsed = JSON.parse(row.todos);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      /* ignore malformed json */
+    }
+  }
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+    if (!text) continue;
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `todo-${out.length + 1}`;
+    while (seen.has(id)) id = `${id}-${out.length + 1}`;
+    seen.add(id);
+    out.push({ id, text: text.slice(0, TODO_TEXT_MAX), done: Boolean(raw.done) });
+    if (out.length >= TODO_MAX_ITEMS) break;
+  }
+  if (!out.length && typeof row.notes === 'string' && row.notes.trim()) return todosFromNotes(row.notes);
+  return out;
+}
+
 /** Maps a `spreadsheets` row (snake_case columns) to the public camelCase API item. */
 export function rowToItem(row) {
   if (!row) return null;
@@ -56,12 +85,13 @@ export function rowToItem(row) {
   const locationStatus = row.location_status;
   const locationPath = row.location_path;
   const fileExt = computeFileExt(sourceType, locationPath);
+  const todos = todosOf(row);
   const criteria = [
     Boolean(row.name && String(row.name).trim()),
     Boolean(row.job && String(row.job).trim()),
     sourceType === 'link' ? true : locationStatus === 'ok',
     tags.length > 0,
-    Boolean(row.notes && String(row.notes).trim()),
+    todos.length > 0,
   ];
   const completeness = criteria.filter(Boolean).length;
   return {
@@ -72,7 +102,7 @@ export function rowToItem(row) {
     locationPath,
     driveFileId: row.drive_file_id ?? null,
     tags,
-    notes: row.notes ?? '',
+    todos,
     locationStatus,
     fileExt,
     completeness,
@@ -99,7 +129,7 @@ export function normalizeLocationKey(location) {
 }
 
 const ITEM_COLUMNS = [
-  'workspace_id', 'name', 'job', 'source_type', 'location_path', 'drive_file_id', 'tags', 'notes',
+  'workspace_id', 'name', 'job', 'source_type', 'location_path', 'drive_file_id', 'tags', 'todos',
   'location_status', 'open_count', 'last_opened_at', 'last_verified_at', 'created_at', 'updated_at',
 ];
 
@@ -112,7 +142,7 @@ function itemParams(workspaceId, data) {
     p_location_path: data.locationPath,
     p_drive_file_id: data.driveFileId ?? null,
     p_tags: data.tags ?? [],
-    p_notes: data.notes ?? '',
+    p_todos: Array.isArray(data.todos) ? data.todos : [],
     p_location_status: data.locationStatus,
     p_last_verified_at: data.lastVerifiedAt ?? null,
     p_created_at: data.createdAt,
@@ -297,7 +327,7 @@ export function createRepo(supabase, { missingConfig = false } = {}) {
         p_location_path: data.locationPath,
         p_drive_file_id: data.driveFileId ?? null,
         p_tags: data.tags ?? [],
-        p_notes: data.notes ?? '',
+        p_todos: Array.isArray(data.todos) ? data.todos : [],
         p_location_status: data.locationStatus,
         p_last_verified_at: data.lastVerifiedAt ?? null,
       });

@@ -18,7 +18,7 @@ export const CRITERIA_LABELS: Record<CriteriaStep['key'], string> = {
   job: 'Pekerjaan',
   location: 'Lokasi',
   tag: 'Tag',
-  notes: 'Catatan',
+  todos: 'Todolist',
 };
 
 export function isValidHttpUrl(value: string): boolean {
@@ -30,7 +30,7 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
-/** The five completeness criteria (PRD FR-02): Nama, Pekerjaan, Lokasi, Tag, Catatan. */
+/** The five completeness criteria (PRD FR-02): Nama, Pekerjaan, Lokasi, Tag, Todolist. */
 export function criteriaOf(item: SpreadsheetItem): CriteriaStep[] {
   const locationOk = item.sourceType === 'link'
     ? isValidHttpUrl(item.locationPath)
@@ -45,7 +45,7 @@ export function criteriaOf(item: SpreadsheetItem): CriteriaStep[] {
     { key: 'job', label: 'Pekerjaan', state: item.job.trim() ? 'done' : 'todo' },
     { key: 'location', label: 'Lokasi', state: locationState },
     { key: 'tag', label: 'Tag', state: item.tags.length ? 'done' : 'todo' },
-    { key: 'notes', label: 'Catatan', state: item.notes.trim() ? 'done' : 'todo' },
+    { key: 'todos', label: 'Todolist', state: item.todos.length ? 'done' : 'todo' },
   ];
 }
 
@@ -173,11 +173,11 @@ export function queryWords(query: string): string[] {
   return query.toLowerCase().trim().split(/\s+/).filter(Boolean);
 }
 
-/** AND search over name, job, tags, notes and full location (case-insensitive). */
+/** AND search over name, job, tags, todo texts and full location (case-insensitive). */
 export function matchesQuery(item: SpreadsheetItem, query: string): boolean {
   const words = queryWords(query);
   if (!words.length) return true;
-  const hay = [item.name, item.job, item.tags.join(' '), item.notes, item.locationPath].join(' ').toLowerCase();
+  const hay = [item.name, item.job, item.tags.join(' '), item.todos.map((t) => t.text).join(' '), item.locationPath].join(' ').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 

@@ -105,7 +105,7 @@ const validLocal = (over = {}) => ({
   sourceType: 'local',
   locationPath: 'C:/Data/Kerja/rekap.xlsx',
   tags: ['penjualan', 'q4'],
-  notes: 'Catatan singkat.',
+  todos: [{ id: 't1', text: 'Catatan singkat.', done: false }],
   ...over,
 });
 
@@ -115,7 +115,7 @@ const validLink = (over = {}) => ({
   sourceType: 'link',
   locationPath: LINK_GS,
   tags: ['anggaran'],
-  notes: '',
+  todos: [],
   ...over,
 });
 
@@ -270,7 +270,7 @@ test('GET /api/spreadsheets returns items, derived fields, meta counts and defau
   const beta = list.json.items.find((it) => it.name === 'Beta');
   assert.equal(beta.fileExt, 'gs');
   assert.equal(beta.locationStatus, 'link');
-  assert.equal(beta.completeness, 4); // no notes
+  assert.equal(beta.completeness, 4); // no todos
   assert.equal(beta.driveFileId, 'TestSheet1234567890');
 
   assert.deepEqual(
@@ -321,6 +321,10 @@ test('POST validates input, accepts comma-separated tags, snake_case aliases and
     validLocal({ locationPath: 'C:/a.xlsx', tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }),
     validLocal({ locationPath: 'C:/a.xlsx', tags: ['x'.repeat(25)] }),
     validLocal({ locationPath: 'C:/a.xlsx', notes: 'n'.repeat(1001) }),
+    validLocal({ locationPath: 'C:/a.xlsx', todos: Array.from({ length: 51 }, (_, i) => ({ id: `t${i}`, text: `Todo ${i}` })) }),
+    validLocal({ locationPath: 'C:/a.xlsx', todos: [{ id: 't1', text: '   ' }] }),
+    validLocal({ locationPath: 'C:/a.xlsx', todos: [{ id: 't1', text: 'x'.repeat(201) }] }),
+    validLocal({ locationPath: 'C:/a.xlsx', todos: 'bukan array' }),
   ];
   for (const body of cases) {
     const res = await req(base, 'POST', '/api/spreadsheets', body);
@@ -329,14 +333,20 @@ test('POST validates input, accepts comma-separated tags, snake_case aliases and
   }
 
   const ok = await req(base, 'POST', '/api/spreadsheets', validLocal({
-    name: '  Rekap  ', job: '  Q4  ', locationPath: `  ${p}  `, tags: ' Penjualan, q4 , PENJUALAN,  ', notes: '  isi  ',
+    name: '  Rekap  ', job: '  Q4  ', locationPath: `  ${p}  `, tags: ' Penjualan, q4 , PENJUALAN,  ',
+    todos: [{ id: 'a', text: '  Cek data  ', done: true }, { text: 'Tanpa id' }],
   }));
   assert.equal(ok.status, 201);
   assert.equal(ok.json.name, 'Rekap');
   assert.equal(ok.json.job, 'Q4');
   assert.equal(ok.json.locationPath, p);
   assert.deepEqual(ok.json.tags, ['penjualan', 'q4']);
-  assert.equal(ok.json.notes, 'isi');
+  assert.deepEqual(ok.json.todos, [
+    { id: 'a', text: 'Cek data', done: true },
+    { id: ok.json.todos[1].id, text: 'Tanpa id', done: false },
+  ]);
+  assert.ok(ok.json.todos[1].id.length > 0);
+  assert.equal('notes' in ok.json, false);
   assert.equal(ok.json.locationStatus, 'ok');
 
   // snake_case aliases still work for older clients.
@@ -350,10 +360,46 @@ test('POST validates input, accepts comma-separated tags, snake_case aliases and
   });
   assert.equal(noTags.status, 201);
   assert.deepEqual(noTags.json.tags, []);
-  assert.equal(noTags.json.notes, '');
+  assert.deepEqual(noTags.json.todos, []);
   assert.equal(noTags.json.fileExt, 'link');
   assert.equal(noTags.json.driveFileId, null);
-  assert.equal(noTags.json.completeness, 3); // name, job, location; no tag, no notes
+  assert.equal(noTags.json.completeness, 3); // name, job, location; no tag, no todo
+});
+
+test('todos replace notes: legacy notes convert to todo items, PATCH toggles/adds/removes todos', async (t) => {
+  const p = 'C:/Data/Kerja/todo.xlsx';
+  const { base } = await makeTestApp(t, { existing: [p] });
+
+  // Legacy Catatan text (one item per line) is converted when todos is absent.
+  const legacy = await req(base, 'POST', '/api/spreadsheets', {
+    name: 'Legacy', job: 'Laporan Q4', sourceType: 'local', locationPath: p, notes: 'Baris satu\nBaris dua',
+  });
+  assert.equal(legacy.status, 201, JSON.stringify(legacy.json));
+  assert.deepEqual(legacy.json.todos, [
+    { id: 'legacy-1', text: 'Baris satu', done: false },
+    { id: 'legacy-2', text: 'Baris dua', done: false },
+  ]);
+  assert.equal('notes' in legacy.json, false);
+  assert.equal(legacy.json.completeness, 4); // name, job, location, todos; no tag
+
+  // PATCH replaces the whole checklist (toggle done, add new, drop an item).
+  const patched = await req(base, 'PATCH', `/api/spreadsheets/${legacy.json.id}`, {
+    name: 'Legacy', job: 'Laporan Q4', sourceType: 'local', locationPath: p, tags: ['todo'],
+    todos: [{ id: 'legacy-1', text: 'Baris satu (revisi)', done: true }, { id: 'new-1', text: 'Todo baru', done: false }],
+  });
+  assert.equal(patched.status, 200, JSON.stringify(patched.json));
+  assert.deepEqual(patched.json.todos, [
+    { id: 'legacy-1', text: 'Baris satu (revisi)', done: true },
+    { id: 'new-1', text: 'Todo baru', done: false },
+  ]);
+  assert.equal(patched.json.completeness, 5);
+
+  // Explicit todos win over legacy notes when both are sent.
+  const both = await req(base, 'POST', '/api/spreadsheets', {
+    name: 'Both', job: 'Laporan Q4', sourceType: 'link', locationPath: LINK_OTHER, notes: 'abaikan ini',
+    todos: [{ id: 'x1', text: 'Pakai todos', done: false }],
+  });
+  assert.deepEqual(both.json.todos, [{ id: 'x1', text: 'Pakai todos', done: false }]);
 });
 
 test('link entries store drive_file_id only for Google Drive links; local entries never do', async (t) => {
@@ -623,7 +669,7 @@ test('verifyAll enforces the overall deadline and marks remaining paths unchecke
     const at = NOW;
     const paths = ['C:/Slow/a.xlsx', 'C:/Slow/b.xlsx', 'C:/Slow/c.xlsx'];
     const insertSlow = (name, locationPath) => repo.insert(ws, {
-      name, job: 'Slow', sourceType: 'local', locationPath, driveFileId: null, tags: [], notes: '',
+      name, job: 'Slow', sourceType: 'local', locationPath, driveFileId: null, tags: [], todos: [],
       locationStatus: 'unchecked', lastVerifiedAt: null, createdAt: at, updatedAt: at,
     });
     for (const locationPath of paths) assert.equal((await insertSlow(locationPath, locationPath)).ok, true);
@@ -680,8 +726,10 @@ test('GET /api/export and POST /api/import: backup envelope and merge-only impor
   const exported = exp.json.items.find((it) => it.name === 'Lokal');
   // Backups keep the stable snake_case v1 format so older files stay importable.
   assert.deepEqual(Object.keys(exported).sort(), [
-    'created_at', 'job', 'last_opened_at', 'location_path', 'name', 'notes', 'open_count', 'source_type', 'tags', 'updated_at',
+    'created_at', 'job', 'last_opened_at', 'location_path', 'name', 'open_count', 'source_type', 'tags', 'todos', 'updated_at',
   ]);
+  assert.equal(exported.notes, undefined);
+  assert.deepEqual(exported.todos, [{ id: 't1', text: 'Catatan singkat.', done: false }]);
   assert.equal('id' in exported, false);
   assert.equal('workspace_id' in exported, false);
 
@@ -712,6 +760,8 @@ test('GET /api/export and POST /api/import: backup envelope and merge-only impor
   assert.equal(newLink.lastOpenedAt, NOW);
   assert.equal(newLink.locationStatus, 'link');
   assert.equal(newLink.sourceType, 'link');
+  // Legacy notes in an old backup are imported as a todo item.
+  assert.deepEqual(newLink.todos, [{ id: 'legacy-1', text: 'dari backup', done: false }]);
   const newLocal = imported.json.items.find((it) => it.name === 'Baru Lokal');
   assert.equal(newLocal.locationStatus, 'ok');
   assert.ok(newLocal.lastVerifiedAt);
@@ -901,7 +951,7 @@ test('workspace cascade: deleting a workspace row removes its spreadsheets and j
     assert.equal((await repo.createWorkspace(ws)).ok, true);
     const inserted = await repo.insert(ws, {
       name: 'Cascade', job: 'Proyek', sourceType: 'link', locationPath: 'https://example.com/c', driveFileId: null,
-      tags: [], notes: '', locationStatus: 'link', lastVerifiedAt: null, createdAt: NOW, updatedAt: NOW,
+      tags: [], todos: [], locationStatus: 'link', lastVerifiedAt: null, createdAt: NOW, updatedAt: NOW,
     });
     assert.equal(inserted.ok, true);
     const { error } = await db.from('workspaces').delete().eq('id', ws);

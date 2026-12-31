@@ -42,7 +42,7 @@ describe('completeness & criteria (FR-02)', () => {
   it('evaluates the five criteria in order', () => {
     const c3 = criteriaOf(byId(3)); // no tags
     expect(c3.map((s) => [s.key, s.state])).toEqual([
-      ['name', 'done'], ['job', 'done'], ['location', 'done'], ['tag', 'todo'], ['notes', 'done'],
+      ['name', 'done'], ['job', 'done'], ['location', 'done'], ['tag', 'todo'], ['todos', 'done'],
     ]);
     expect(completenessOf(byId(3))).toMatchObject({ done: 4, hasError: false, hint: 'Lengkapi: Tag.', countText: '4/5 lengkap', countColor: '#FFD24D' });
 
@@ -53,15 +53,15 @@ describe('completeness & criteria (FR-02)', () => {
 
     const c11 = completenessOf(byId(11));
     expect(c11.done).toBe(3);
-    expect(c11.hint).toBe('Lengkapi: Lokasi, Catatan.');
+    expect(c11.hint).toBe('Lengkapi: Lokasi, Todolist.');
 
     const full = completenessOf(byId(1));
     expect(full).toMatchObject({ done: 5, hint: 'Semua kriteria terpenuhi', countColor: '#B4FF29' });
 
     // A link is valid even when the URL is weird, as long as it parses as http(s).
-    const link = { ...byId(2), locationStatus: 'unchecked' as const, notes: '' };
+    const link = { ...byId(2), locationStatus: 'unchecked' as const, todos: [] };
     expect(completenessOf(link).hasError).toBe(false);
-    expect(completenessOf({ ...link, locationPath: 'ftp://docs.google.com/x' }).hint).toBe('Lengkapi: Lokasi, Catatan.');
+    expect(completenessOf({ ...link, locationPath: 'ftp://docs.google.com/x' }).hint).toBe('Lengkapi: Lokasi, Todolist.');
   });
 });
 
@@ -179,9 +179,9 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(select({ filters: f3, tab: 'verified' }).tabCounts).toEqual({ all: 2, verified: 0, missing: 2 });
   });
 
-  it('applies search to name, job, tags, notes and location with AND semantics', () => {
+  it('applies search to name, job, tags, todo texts and location with AND semantics', () => {
     expect(matchesQuery(byId(1), 'rekap q4')).toBe(true);
-    expect(matchesQuery(byId(1), 'meeting')).toBe(true); // notes
+    expect(matchesQuery(byId(1), 'meeting')).toBe(true); // todo text
     expect(matchesQuery(byId(1), 'penjualan final')).toBe(true); // tag + name/job
     expect(matchesQuery(byId(1), 'docs.google.com')).toBe(false);
     expect(matchesQuery(byId(2), 'docs.google.com')).toBe(true); // location

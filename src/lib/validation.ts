@@ -1,7 +1,7 @@
 // Client-side form validation mirroring server/validate.js. The server remains the source of truth.
 // Link rules (Google Drive / OneDrive shape checks) are shared with the server via ./link.
 import { LIMITS } from './constants';
-import type { LocationType } from './types';
+import type { LocationType, TodoItem } from './types';
 import { isValidHttpUrl, locationError } from './link';
 
 export { extractDriveFileId, isGoogleDriveLink, isOneDriveLink, locationError } from './link';
@@ -15,7 +15,7 @@ export interface FormValues {
   location_type: LocationType;
   location: string;
   tagsInput: string;
-  notes: string;
+  todos: TodoItem[];
 }
 
 export interface FormErrors {
@@ -23,7 +23,7 @@ export interface FormErrors {
   job?: string;
   location?: string;
   tags?: string;
-  notes?: string;
+  todos?: string;
 }
 
 export const EMPTY_FORM: FormValues = {
@@ -33,8 +33,15 @@ export const EMPTY_FORM: FormValues = {
   location_type: 'link',
   location: '',
   tagsInput: '',
-  notes: '',
+  todos: [],
 };
+
+/** Trims todo text and drops blank rows (used before saving the form or the detail popup). */
+export function cleanTodos(todos: TodoItem[]): TodoItem[] {
+  return todos
+    .map((t) => ({ id: t.id, text: String(t.text ?? '').trim(), done: Boolean(t.done) }))
+    .filter((t) => t.text.length > 0);
+}
 
 export function parseTagsClient(raw: string | string[]): { tags: string[]; error?: string } {
   const parts = Array.isArray(raw) ? raw : String(raw).split(',');
@@ -67,7 +74,7 @@ export function validateForm(values: FormValues): FormErrors {
   const name = values.name.trim();
   const job = values.job.trim();
   const location = values.location.trim();
-  const notes = values.notes.trim();
+  const todos = cleanTodos(values.todos);
 
   if (!name) errors.name = 'Nama spreadsheet wajib diisi.';
   else if (name.length > LIMITS.name) errors.name = `Nama spreadsheet maksimal ${LIMITS.name} karakter.`;
@@ -87,7 +94,8 @@ export function validateForm(values: FormValues): FormErrors {
   const tagCheck = parseTagsClient(values.tagsInput);
   if (tagCheck.error) errors.tags = tagCheck.error;
 
-  if (notes.length > LIMITS.notes) errors.notes = `Catatan maksimal ${LIMITS.notes} karakter.`;
+  if (todos.length > LIMITS.todos) errors.todos = `Maksimal ${LIMITS.todos} todo.`;
+  else if (todos.some((t) => t.text.length > LIMITS.todoText)) errors.todos = `Setiap todo maksimal ${LIMITS.todoText} karakter.`;
 
   return errors;
 }
@@ -102,7 +110,7 @@ export function formFromItem(item: {
   sourceType: LocationType;
   locationPath: string;
   tags: string[];
-  notes: string;
+  todos: TodoItem[];
 }): FormValues {
   return {
     name: item.name,
@@ -110,6 +118,6 @@ export function formFromItem(item: {
     location_type: item.sourceType,
     location: item.locationPath,
     tagsInput: item.tags.join(', '),
-    notes: item.notes,
+    todos: item.todos.map((t) => ({ ...t })),
   };
 }

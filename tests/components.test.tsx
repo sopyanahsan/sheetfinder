@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GridCard } from '../src/components/GridCard';
 import { ListRow } from '../src/components/ListRow';
 import { SpreadsheetModal } from '../src/components/SpreadsheetModal';
+import { TodoDetailModal } from '../src/components/TodoDetailModal';
 import { JobsModal } from '../src/components/JobsModal';
 import { ConfirmJobDeleteModal } from '../src/components/ConfirmJobDeleteModal';
 import { EmptyState, PanelSkeleton } from '../src/components/EmptyState';
@@ -35,6 +36,7 @@ function entryProps(item: SpreadsheetItem, over: Partial<EntryProps> = {}): Entr
     opening: false,
     now: NOW,
     onSelect: vi.fn(),
+    onDetail: vi.fn(),
     onOpen: vi.fn(),
     onFix: vi.fn(),
     onCopy: vi.fn(),
@@ -91,12 +93,15 @@ describe('GridCard & ListRow preview entries', () => {
     expect(props.onDelete).toHaveBeenCalledWith(byId(2));
   });
 
-  it('clicking, double-clicking or pressing Enter on the card selects or opens/fixes it', () => {
+  it('clicking or pressing Enter on the card selects it and opens the todolist popup; Buka still opens the link', () => {
     const props = entryProps(byId(2));
     const { rerender } = render(<GridCard {...props} />);
     fireEvent.click(screen.getByRole('article'));
     expect(props.onSelect).toHaveBeenCalledWith(2);
-    fireEvent.doubleClick(screen.getByRole('article'));
+    expect(props.onDetail).toHaveBeenCalledWith(byId(2));
+    expect(props.onOpen).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buka Anggaran Operasional 2027' }));
     expect(props.onOpen).toHaveBeenCalledWith(byId(2));
 
     // Only the selected card is in the tab order and responds to Enter on itself.
@@ -104,8 +109,8 @@ describe('GridCard & ListRow preview entries', () => {
     const missingCard = screen.getByRole('article', { name: new RegExp(byId(10).name) });
     expect(missingCard).toHaveAttribute('tabindex', '0');
     fireEvent.keyDown(missingCard, { key: 'Enter' });
-    expect(props.onFix).toHaveBeenCalledWith(byId(10));
-    expect(props.onOpen).toHaveBeenCalledTimes(1); // unchanged
+    expect(props.onDetail).toHaveBeenCalledWith(byId(10));
+    expect(props.onFix).not.toHaveBeenCalled();
   });
 
   it('opening state disables the primary button and shows a spinner', () => {
@@ -353,10 +358,10 @@ describe('SpreadsheetModal', () => {
     expect(api.createSpreadsheet).not.toHaveBeenCalled();
   });
 
-  it('collects tags as chips on comma/Enter/blur, removes on Backspace, and submits the normalized draft', async () => {
+  it('collects tags as chips, adds/starts a todolist in the form, and submits the normalized draft', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
-    const saved = { ...byId(1), name: 'Rekap Baru', job: 'Anggaran 2027', sourceType: 'link' as const, locationPath: 'https://example.com/sheet', tags: ['anggaran', 'q1'], notes: '' };
+    const saved = { ...byId(1), name: 'Rekap Baru', job: 'Anggaran 2027', sourceType: 'link' as const, locationPath: 'https://example.com/sheet', tags: ['anggaran', 'q1'], todos: [] };
     api.createSpreadsheet.mockResolvedValue(saved);
 
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
@@ -379,7 +384,20 @@ describe('SpreadsheetModal', () => {
     await user.type(tagInput, '  Q1  ,  anggaran  ');
     expect(screen.getByRole('button', { name: 'Hapus tag q1' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Hapus tag anggaran' })).toHaveLength(1);
-    await user.type(screen.getByLabelText('Catatan'), '  konteks  ');
+
+    // Todolist (replaces Catatan): add via Enter and via the + button, toggle done, edit inline.
+    expect(screen.queryByLabelText('Catatan')).toBeNull();
+    expect(screen.getByText('Belum ada todo.')).toBeInTheDocument();
+    const todoInput = screen.getByLabelText('Tambah todo');
+    await user.type(todoInput, '  Cek angka  {Enter}');
+    expect(todoInput).toHaveValue('');
+    await user.type(todoInput, 'Kirim laporan');
+    await user.click(screen.getByRole('button', { name: 'Tambahkan todo' }));
+    expect(screen.getAllByLabelText(/^Teks todo \d+$/)).toHaveLength(2);
+    await user.click(screen.getByLabelText('Tandai selesai: Cek angka'));
+    const secondTodo = screen.getByLabelText('Teks todo 2');
+    await user.clear(secondTodo);
+    await user.type(secondTodo, 'Kirim laporan final');
 
     await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
     await waitFor(() => expect(api.createSpreadsheet).toHaveBeenCalledTimes(1));
@@ -389,7 +407,10 @@ describe('SpreadsheetModal', () => {
       location_type: 'link',
       location: 'https://example.com/sheet',
       tags: ['anggaran', 'q1'],
-      notes: 'konteks',
+      todos: [
+        { id: expect.any(String), text: 'Cek angka', done: true },
+        { id: expect.any(String), text: 'Kirim laporan final', done: false },
+      ],
     });
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved, 'add'));
   });
@@ -478,7 +499,7 @@ describe('SpreadsheetModal', () => {
     expect(screen.getByLabelText('Nama spreadsheet')).toHaveValue(item.name);
     expect(screen.getByLabelText('Pekerjaan / proyek')).toHaveValue(item.job);
     expect(screen.getByLabelText('Link spreadsheet')).toHaveValue(item.locationPath);
-    expect(screen.getByLabelText('Catatan')).toHaveValue(item.notes);
+    expect(screen.getByLabelText('Teks todo 1')).toHaveValue(item.todos[0].text);
     expect([...container.querySelectorAll('.tag-chip-text')].map((t) => t.textContent)).toEqual(item.tags);
     expect(screen.getByText(/Dibuat .* · Diperbarui .* · Dibuka 5×/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Link spreadsheet')).toHaveFocus());
@@ -492,7 +513,7 @@ describe('SpreadsheetModal', () => {
       location_type: 'link',
       location: item.locationPath,
       tags: item.tags,
-      notes: item.notes,
+      todos: item.todos,
     })));
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_duplicate');
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_missing');
@@ -884,5 +905,88 @@ describe('JobsModal & ConfirmJobDeleteModal', () => {
     const dialog = screen.getByRole('alertdialog', { name: 'Hapus pekerjaan ini?' });
     expect(dialog).toHaveTextContent('Belum ada pekerjaan lain');
     expect(within(dialog).getByRole('button', { name: 'Pindahkan & hapus' })).toBeDisabled();
+  });
+});
+
+describe('TodoDetailModal — popup todolist', () => {
+  it('shows the entry summary and supports toggling, editing, adding and deleting todos before saving', async () => {
+    const user = userEvent.setup();
+    const item = byId(2);
+    const updated = { ...item, todos: [{ id: item.todos[0].id, text: 'Bagikan ke finance', done: true }] };
+    api.updateSpreadsheet.mockResolvedValue(updated);
+    const onSaved = vi.fn();
+    const onOpenLink = vi.fn();
+    render(<TodoDetailModal item={item} onClose={vi.fn()} onSaved={onSaved} onOpenLink={onOpenLink} />);
+
+    const dialog = screen.getByRole('dialog', { name: item.name });
+    expect(within(dialog).getByText('Anggaran 2027')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Tipe Google Sheets')).toBeInTheDocument();
+    expect(within(dialog).getByText('Todolist')).toBeInTheDocument();
+    expect(within(dialog).getByText('0/1 selesai')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Simpan Todolist' })).toBeDisabled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Buka link' }));
+    expect(onOpenLink).toHaveBeenCalledWith(item);
+    expect(api.updateSpreadsheet).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByLabelText(`Tandai selesai: ${item.todos[0].text}`));
+    expect(within(dialog).getByText('1/1 selesai')).toBeInTheDocument();
+
+    const firstText = within(dialog).getByLabelText('Teks todo 1');
+    await user.clear(firstText);
+    await user.type(firstText, 'Bagikan ke finance');
+
+    await user.type(within(dialog).getByLabelText('Tambah todo'), 'Cek ulang angka{Enter}');
+    expect(within(dialog).getByText('1/2 selesai')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Hapus todo: Cek ulang angka' }));
+    expect(within(dialog).getByText('1/1 selesai')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Todolist' }));
+    await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(item.id, {
+      name: item.name,
+      job: item.job,
+      location_type: 'link',
+      location: item.locationPath,
+      tags: item.tags,
+      todos: [{ id: item.todos[0].id, text: 'Bagikan ke finance', done: true }],
+    }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
+  });
+
+  it('shows an inline error and stays open when saving fails', async () => {
+    const user = userEvent.setup();
+    const item = byId(2);
+    api.updateSpreadsheet.mockRejectedValueOnce(new ApiError('VALIDATION_ERROR', 'Teks todolist wajib diisi.', 422));
+    render(<TodoDetailModal item={item} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: item.name });
+    await user.type(within(dialog).getByLabelText('Tambah todo'), 'Todo baru{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Todolist' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Teks todolist wajib diisi.');
+    expect(screen.getByRole('dialog', { name: item.name })).toBeInTheDocument();
+  });
+
+  it('closes immediately when pristine and asks in-app before discarding unsaved edits', async () => {
+    const user = userEvent.setup();
+    const item = byId(2);
+    const onClose = vi.fn();
+    const { rerender } = render(<TodoDetailModal item={item} onClose={onClose} onSaved={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockClear();
+    rerender(<TodoDetailModal item={item} onClose={onClose} onSaved={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: item.name });
+    await user.type(within(dialog).getByLabelText('Tambah todo'), 'Belum disimpan{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Tutup' }));
+    expect(onClose).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('alertdialog', { name: 'Tutup formulir?' });
+    expect(confirm).toHaveTextContent(item.name);
+    await user.click(within(confirm).getByRole('button', { name: 'Kembali mengedit' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: item.name })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Tutup' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Buang perubahan' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -61,18 +61,18 @@ describe('CSV export (buildCsv)', () => {
     const csv = buildCsv([byId(1), byId(2)]);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).split('\r\n');
-    expect(lines[0]).toBe('nama,pekerjaan,tipe,lokasi,status,tag,catatan,terakhir dibuka,jumlah dibuka');
+    expect(lines[0]).toBe('nama,pekerjaan,tipe,lokasi,status,tag,todolist,terakhir dibuka,jumlah dibuka');
     expect(lines).toHaveLength(4); // header + 2 rows + trailing empty from final CRLF
     expect(lines[3]).toBe('');
-    // Row 1: local existing file, several tags with commas → quoted.
+    // Row 1: local existing file, several tags with commas → quoted; done todo marked [x].
     expect(lines[1]).toContain('Rekap Penjualan Q4,Laporan Penjualan Q4,XLSX,');
-    expect(lines[1]).toContain(',Terverifikasi,"penjualan, q4, final",');
+    expect(lines[1]).toContain(',Terverifikasi,"penjualan, q4, final",[x] Versi final yang dipakai saat meeting mingguan.,');
     expect(lines[1]).toContain(`,${byId(1).lastOpenedAt},7`);
-    // Row 2: link → status "Online", file extension GS, empty last-opened for never opened rows.
+    // Row 2: link → status "Online", file extension GS, unchecked todo marked [ ].
     expect(lines[2]).toContain('Anggaran Operasional 2027,Anggaran 2027,GS,https://docs.google.com/');
-    expect(lines[2]).toContain(',Link,"anggaran, 2027",Dibagikan ke tim finance lewat Google Sheets.,');
+    expect(lines[2]).toContain(',Link,"anggaran, 2027",[ ] Dibagikan ke tim finance lewat Google Sheets.,');
     expect(lines[2]).toContain(`,${byId(2).lastOpenedAt},5`);
-    expect(buildCsv([]).slice(1)).toBe('nama,pekerjaan,tipe,lokasi,status,tag,catatan,terakhir dibuka,jumlah dibuka\r\n');
+    expect(buildCsv([]).slice(1)).toBe('nama,pekerjaan,tipe,lokasi,status,tag,todolist,terakhir dibuka,jumlah dibuka\r\n');
     // Never-opened rows leave the last-opened column empty and still carry the open count 0.
     const never = buildCsv([byId(10)]).split('\r\n')[1];
     expect(never.endsWith(',,0')).toBe(true);
@@ -196,11 +196,16 @@ describe('form validation & tag parsing (client mirror of the server)', () => {
     });
     expect(hasErrors(empty)).toBe(true);
 
-    expect(validateForm({ ...EMPTY_FORM, name: 'x'.repeat(121), job: 'y'.repeat(81), notes: 'n'.repeat(1001), location: 'https://example.com/a' })).toEqual({
+    expect(validateForm({ ...EMPTY_FORM, name: 'x'.repeat(121), job: 'y'.repeat(81), location: 'https://example.com/a', todos: [{ id: 't1', text: 'z'.repeat(201), done: false }] })).toEqual({
       name: 'Nama spreadsheet maksimal 120 karakter.',
       job: 'Pekerjaan / proyek maksimal 80 karakter.',
-      notes: 'Catatan maksimal 1000 karakter.',
+      todos: 'Setiap todo maksimal 200 karakter.',
     });
+    const tooManyTodos = Array.from({ length: 51 }, (_, i) => ({ id: `t${i}`, text: `Todo ${i}`, done: false }));
+    expect(validateForm({ ...EMPTY_FORM, name: 'A', job: 'B', location: 'https://example.com/a', todos: tooManyTodos }).todos)
+      .toBe('Maksimal 50 todo.');
+    // Blank todo rows are ignored (cleaned before validation/saving).
+    expect(validateForm({ ...EMPTY_FORM, name: 'A', job: 'B', location: 'https://example.com/a', todos: [{ id: 't1', text: '   ', done: false }] })).toEqual({});
 
     expect(validateForm({ ...EMPTY_FORM, name: 'A', job: 'B', location_type: 'local', location: 'relatif.xlsx' }).location)
       .toBe('Path lokal harus absolut, contoh C:\\Folder\\file.xlsx atau \\\\server\\share\\file.xlsx.');
@@ -213,6 +218,7 @@ describe('form validation & tag parsing (client mirror of the server)', () => {
 
     const valid = formFromItem(byId(1));
     expect(valid.tagsInput).toBe('penjualan, q4, final');
+    expect(valid.todos).toEqual(byId(1).todos);
     expect(validateForm(valid)).toEqual({});
     expect(hasErrors({})).toBe(false);
   });
@@ -313,11 +319,16 @@ describe('typed API client', () => {
     expect(calls[0].init?.method).toBeUndefined();
     expect((calls[0].init?.headers as Record<string, string>)['Content-Type']).toBeUndefined();
 
-    const created = await createSpreadsheet({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [], notes: '' });
+    const created = await createSpreadsheet({
+      name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [],
+      todos: [{ id: 't1', text: 'Cek data', done: false }],
+    });
     expect(created.id).toBe(1);
     expect(calls[1].init?.method).toBe('POST');
     expect((calls[1].init?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
-    expect(JSON.parse(String(calls[1].init?.body))).toMatchObject({ name: 'A', job: 'B', sourceType: 'link' });
+    expect(JSON.parse(String(calls[1].init?.body))).toMatchObject({
+      name: 'A', job: 'B', sourceType: 'link', todos: [{ id: 't1', text: 'Cek data', done: false }],
+    });
   });
 
   it('turns error responses into ApiError with code, status, details and top-level item', async () => {

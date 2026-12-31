@@ -180,7 +180,7 @@ export function Drawer({
                   </div>
                 </div>
                 <p className="d-note">
-                  <strong>Ekspor</strong> menulis seluruh koleksi (termasuk catatan, tag, jumlah dibuka, dan waktu terakhir dibuka) ke satu file JSON.
+                  <strong>Ekspor</strong> menulis seluruh koleksi (termasuk todolist, tag, jumlah dibuka, dan waktu terakhir dibuka) ke satu file JSON.
                 </p>
                 <p className="d-note">
                   <strong>Impor</strong> memakai mode merge: entri dengan lokasi yang sudah tercatat dilewati, entri tidak valid dihitung lalu diabaikan. Tidak ada data yang dihapus atau ditimpa.
@@ -204,7 +204,7 @@ export function Drawer({
                 </div>
               </div>
               <p className="d-note">
-                Katalog pribadi untuk spreadsheet kerja: catat nama, pekerjaan, link Google Drive/Sheets, OneDrive, SharePoint, Dropbox, atau cloud publik lain, tag, dan catatan; buka langsung dari satu layar.
+                Katalog pribadi untuk spreadsheet kerja: catat nama, pekerjaan, link Google Drive/Sheets, OneDrive, SharePoint, Dropbox, atau cloud publik lain, tag, dan todolist; buka langsung dari satu layar.
               </p>
 
               <h3 className="d-section-title">JAM KERJA</h3>

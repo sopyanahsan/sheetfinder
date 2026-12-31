@@ -66,7 +66,7 @@ function filterItems(items, query) {
     if (job && it.job !== job) return false;
     if (tag && !it.tags.includes(tag)) return false;
     if (words.length) {
-      const hay = [it.name, it.job, it.tags.join(' '), it.notes, it.locationPath].join(' ').toLowerCase();
+      const hay = [it.name, it.job, it.tags.join(' '), (it.todos ?? []).map((t) => t.text).join(' '), it.locationPath].join(' ').toLowerCase();
       if (!words.every((w) => hay.includes(w))) return false;
     }
     return true;
@@ -348,7 +348,7 @@ export function createApp(options = {}) {
       locationPath: data.locationPath,
       driveFileId: data.driveFileId,
       tags: data.tags,
-      notes: data.notes,
+      todos: data.todos,
       locationStatus: status,
       lastVerifiedAt: verifiedAt,
       createdAt: at,
@@ -408,7 +408,7 @@ export function createApp(options = {}) {
       locationPath: data.locationPath,
       driveFileId: data.driveFileId,
       tags: data.tags,
-      notes: data.notes,
+      todos: data.todos,
       locationStatus: status,
       lastVerifiedAt: verifiedAt,
       updatedAt: at,

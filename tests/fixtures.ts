@@ -101,7 +101,7 @@ export const FIXTURE: SpreadsheetItem[] = ROWS.map((r) => ({
   locationPath: r.locationPath,
   driveFileId: null,
   tags: r.tags,
-  notes: r.notes,
+  todos: r.notes ? [{ id: `legacy-${r.id}`, text: r.notes, done: r.id === 1 }] : [],
   locationStatus: r.locationStatus,
   archivedPath: null,
   fileExt: r.fileExt,

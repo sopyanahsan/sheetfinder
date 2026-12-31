@@ -303,8 +303,11 @@ describe('typed API client — workspace header and camelCase contract', () => {
     });
 
     await fetchSpreadsheets();
-    await createSpreadsheet({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com/a', tags: [], notes: '' });
-    await updateSpreadsheet(1, { name: 'Baru', job: 'B', location_type: 'local', location: 'C:\\a.xlsx', tags: ['x'], notes: 'n', allow_duplicate: true, allow_missing: true });
+    await createSpreadsheet({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com/a', tags: [], todos: [] });
+    await updateSpreadsheet(1, {
+      name: 'Baru', job: 'B', location_type: 'local', location: 'C:\\a.xlsx', tags: ['x'],
+      todos: [{ id: 't1', text: 'Cek ulang', done: true }], allow_duplicate: true, allow_missing: true,
+    });
 
     expect(calls.map((c) => [c.init?.method ?? 'GET', c.url])).toEqual([
       ['GET', '/api/spreadsheets'],
@@ -325,12 +328,12 @@ describe('typed API client — workspace header and camelCase contract', () => {
       sourceType: 'local',
       locationPath: 'C:\\a.xlsx',
       tags: ['x'],
-      notes: 'n',
+      todos: [{ id: 't1', text: 'Cek ulang', done: true }],
       allowDuplicate: true,
       allowMissing: true,
     });
-    expect(toSpreadsheetInput({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [], notes: '' })).toEqual({
-      name: 'A', job: 'B', sourceType: 'link', locationPath: 'https://example.com', tags: [], notes: '',
+    expect(toSpreadsheetInput({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [], todos: [] })).toEqual({
+      name: 'A', job: 'B', sourceType: 'link', locationPath: 'https://example.com', tags: [], todos: [],
     });
 
     // DELETE returns undefined for 204 and still carries the workspace header.
@@ -393,19 +396,28 @@ describe('backup normalization (normalizeBackupItem)', () => {
     });
     expect(out).toEqual({
       name: 'Lama', job: 'Anggaran 2027', sourceType: 'link', locationPath: 'https://example.com/lama',
-      tags: ['a'], notes: 'n', openCount: 3, lastOpenedAt: '2026-12-29T10:00:00.000Z',
+      tags: ['a'], todos: [{ id: 'legacy-1', text: 'n', done: false }], openCount: 3, lastOpenedAt: '2026-12-29T10:00:00.000Z',
       createdAt: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-29T09:00:00.000Z',
     });
+    expect(out).not.toHaveProperty('notes');
   });
 
   it('keeps camelCase backups as-is, prefers camelCase keys and ignores non-objects', () => {
     const camel = {
-      name: 'Baru', job: 'J', sourceType: 'local', locationPath: 'C:\\a.xlsx', tags: [], notes: '',
+      name: 'Baru', job: 'J', sourceType: 'local', locationPath: 'C:\\a.xlsx', tags: [],
+      todos: [{ id: 't1', text: 'Satu', done: true }],
       openCount: 2, lastOpenedAt: null, allowDuplicate: true,
     };
     expect(normalizeBackupItem(camel)).toEqual(camel);
     expect(normalizeBackupItem({ sourceType: 'link', source_type: 'local', locationPath: 'https://a', location: 'https://b' }))
       .toEqual({ sourceType: 'link', locationPath: 'https://a' });
+    // Legacy notes with multiple lines become one todo per line.
+    const legacy = normalizeBackupItem({ name: 'L', job: 'J', sourceType: 'link', locationPath: 'https://a', notes: 'Baris satu\nBaris dua' }) as { todos: unknown; notes?: unknown };
+    expect(legacy.todos).toEqual([
+      { id: 'legacy-1', text: 'Baris satu', done: false },
+      { id: 'legacy-2', text: 'Baris dua', done: false },
+    ]);
+    expect(legacy).not.toHaveProperty('notes');
     expect(normalizeBackupItem(null)).toBeNull();
     expect(normalizeBackupItem('x')).toBe('x');
     expect(normalizeBackupItem([1, 2])).toEqual([1, 2]);

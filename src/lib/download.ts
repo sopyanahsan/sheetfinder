@@ -4,6 +4,7 @@ import { localDateStamp } from './format';
 import { statusLabel } from './selectors';
 import { apiUrl } from './api';
 import { getWorkspaceId } from './workspace';
+import { todosFromNotes } from './todos';
 
 export function csvCell(value: unknown): string {
   const s = value == null ? '' : String(value);
@@ -12,7 +13,12 @@ export function csvCell(value: unknown): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export const CSV_HEADER = ['nama', 'pekerjaan', 'tipe', 'lokasi', 'status', 'tag', 'catatan', 'terakhir dibuka', 'jumlah dibuka'];
+export const CSV_HEADER = ['nama', 'pekerjaan', 'tipe', 'lokasi', 'status', 'tag', 'todolist', 'terakhir dibuka', 'jumlah dibuka'];
+
+/** One-cell text form of a checklist: "[x] Selesai; [ ] Belum". */
+export function todoListText(todos: { text: string; done: boolean }[]): string {
+  return todos.map((t) => `${t.done ? '[x]' : '[ ]'} ${t.text}`).join('; ');
+}
 
 /** CSV of exactly the rows currently shown (after filters + sort). UTF-8 BOM so Excel opens it cleanly. */
 export function buildCsv(rows: SpreadsheetItem[]): string {
@@ -25,7 +31,7 @@ export function buildCsv(rows: SpreadsheetItem[]): string {
       it.locationPath,
       statusLabel(it.locationStatus),
       it.tags.join(', '),
-      it.notes,
+      todoListText(it.todos),
       it.lastOpenedAt ?? '',
       it.openCount,
     ].map(csvCell).join(','));
@@ -148,6 +154,12 @@ export function normalizeBackupItem(raw: unknown): unknown {
   if (createdAt !== undefined) out.createdAt = createdAt;
   const updatedAt = pick('updatedAt', 'updated_at');
   if (updatedAt !== undefined) out.updatedAt = updatedAt;
+  // Old backups carry Catatan text; the todo list replaced it, so convert to todo items.
+  if (out.todos === undefined) {
+    const notes = pick('notes', 'catatan');
+    if (typeof notes === 'string' && notes.trim()) out.todos = todosFromNotes(notes);
+  }
+  delete out.notes;
   for (const k of ['source_type', 'locationType', 'location_type', 'location', 'location_path', 'open_count', 'last_opened_at', 'created_at', 'updated_at', 'workspace_id', 'workspaceId', 'id']) {
     delete out[k];
   }

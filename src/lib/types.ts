@@ -1,3 +1,6 @@
+import type { TodoItem } from './todos';
+export type { TodoItem };
+
 export type ViewId = 'all' | 'link' | 'cloud' | 'frequent';
 export type TabId = 'all' | 'verified' | 'missing';
 export type SortId = 'last_opened' | 'name' | 'job' | 'created';
@@ -17,7 +20,7 @@ export interface SpreadsheetItem {
   /** Google Drive / Sheets file id for Drive links; null for local files and other links. */
   driveFileId: string | null;
   tags: string[];
-  notes: string;
+  todos: TodoItem[];
   locationStatus: LocationStatus;
   fileExt: string;
   completeness: number;
@@ -80,7 +83,7 @@ export interface SpreadsheetInput {
   sourceType: LocationType;
   locationPath: string;
   tags: string[];
-  notes: string;
+  todos: TodoItem[];
   allowDuplicate?: boolean;
   allowMissing?: boolean;
 }
@@ -92,7 +95,7 @@ export interface DraftInput {
   location_type: LocationType;
   location: string;
   tags: string[];
-  notes: string;
+  todos: TodoItem[];
   allow_duplicate?: boolean;
   allow_missing?: boolean;
 }
@@ -111,7 +114,7 @@ export interface FilterState {
 }
 
 export interface CriteriaStep {
-  key: 'name' | 'job' | 'location' | 'tag' | 'notes';
+  key: 'name' | 'job' | 'location' | 'tag' | 'todos';
   label: string;
   state: 'done' | 'error' | 'todo';
 }

@@ -10,6 +10,7 @@ import {
   buildAttentionScreen, buildEmptyScreen, buildModalScreen, buildDrawerScreen,
 } from './screens.mjs';
 import { buildStyleGuideScreen } from './styleguide.mjs';
+import { buildCalendarWidgetScreen } from './calendar-widget.mjs';
 
 const OUT = path.resolve('scripts/out');
 fs.mkdirSync(OUT, { recursive: true });
@@ -34,6 +35,7 @@ const SCREENS = [
   { key: 'modal', x: 10080, build: buildModalScreen },
   { key: 'styleguide', x: 11520, build: buildStyleGuideScreen },
   { key: 'drawer', x: 12960, build: buildDrawerScreen },
+  { key: 'calendar', x: 14400, build: buildCalendarWidgetScreen },
 ];
 
 const args = process.argv.slice(2);

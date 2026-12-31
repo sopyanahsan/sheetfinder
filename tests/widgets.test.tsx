@@ -217,9 +217,9 @@ describe('SegmentedMeter (W-03)', () => {
 describe('CompletenessPips (compact W-04)', () => {
   it('shows five pips with done/error/todo states and n/5', () => {
     const { container } = render(<CompletenessPips item={FIXTURE.find((it) => it.id === 11)!} />);
-    const pips = screen.getByRole('img', { name: 'Kelengkapan 3/5. Lengkapi: Lokasi, Catatan.' });
+    const pips = screen.getByRole('img', { name: 'Kelengkapan 3/5. Lengkapi: Lokasi, Todolist.' });
     expect(pips).toHaveAttribute('data-completeness', '3');
-    expect([...container.querySelectorAll('.pip')].map((p) => p.getAttribute('data-criterion'))).toEqual(['name', 'job', 'location', 'tag', 'notes']);
+    expect([...container.querySelectorAll('.pip')].map((p) => p.getAttribute('data-criterion'))).toEqual(['name', 'job', 'location', 'tag', 'todos']);
     expect([...container.querySelectorAll('.pip')].map((p) => p.getAttribute('data-state'))).toEqual(['done', 'done', 'error', 'done', 'todo']);
     expect(container.querySelector('.pips-count')?.textContent).toBe('3/5');
     expect((container.querySelector('.pips-count') as HTMLElement).style.color).toBe('rgb(192, 38, 58)');
@@ -252,7 +252,7 @@ describe('MilestoneSteps (full W-04)', () => {
     // Only the link between the first two completed criteria is filled.
     expect(container.querySelectorAll('.ms-link.is-filled')).toHaveLength(1);
     expect(container.querySelector('.ms-count')?.textContent).toBe('3/5 lengkap');
-    expect(container.querySelector('.ms-hint')?.textContent).toBe('Lengkapi: Lokasi, Catatan.');
+    expect(container.querySelector('.ms-hint')?.textContent).toBe('Lengkapi: Lokasi, Todolist.');
     expect(container.querySelector('.ms-hint')?.getAttribute('style')).toContain('color');
   });
 

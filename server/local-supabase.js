@@ -13,7 +13,8 @@ import { createClient } from '@supabase/supabase-js';
 import { PGlite } from '@electric-sql/pglite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATION = path.resolve(__dirname, '..', 'supabase', 'migrations', '001_sheetfinder.sql');
+const MIGRATIONS_DIR = path.resolve(__dirname, '..', 'supabase', 'migrations');
+const migrationFiles = () => fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
 
 const quoteIdent = (name) => `"${String(name).replace(/"/g, '""')}"`;
 
@@ -83,10 +84,14 @@ const ARG_TYPES = {
   p_at: 'timestamptz',
   p_tags: 'text[]',
   p_names: 'text[]',
+  p_todos: 'jsonb',
 };
 function normalizeRpcValue(_fn, key, value) {
   const type = ARG_TYPES[key];
   if (value === null || value === undefined) return { value: null, cast: null };
+  if (type === 'jsonb') {
+    return { value: JSON.stringify(value), cast: 'jsonb' };
+  }
   if (type === 'text[]') {
     const list = Array.isArray(value) ? value.map((v) => String(v ?? '')) : [String(value)];
     return { value: `{${list.map((v) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')}}`, cast: 'text[]' };
@@ -98,6 +103,7 @@ function normalizeRpcValue(_fn, key, value) {
 function normalizeValue(value) {
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(normalizeValue);
+  if (value && typeof value === 'object') return JSON.stringify(value);
   return value;
 }
 
@@ -117,7 +123,9 @@ function errorBody(err) {
 export async function startLocalSupabase({ loadMigration = true, dataDir } = {}) {
   const pg = dataDir ? new PGlite(dataDir) : new PGlite();
   if (loadMigration) {
-    await pg.exec(fs.readFileSync(MIGRATION, 'utf8'));
+    for (const file of migrationFiles()) {
+      await pg.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8'));
+    }
   }
   // Match PostgREST's UTC output so ISO strings round-trip the same way as on Supabase.
   await pg.exec("set time zone 'UTC';");

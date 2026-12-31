@@ -2,15 +2,49 @@
 import { z } from 'zod';
 import { extractDriveFileId, locationError } from './link.js';
 import { quoteLabel } from './prompt-guard.js';
+import { TODO_MAX_ITEMS, TODO_TEXT_MAX, newTodoId, todosFromNotes } from '../shared/todos.js';
 
 export const LIMITS = {
   name: 120,
   job: 80,
   location: 500,
   notes: 1000,
+  todos: TODO_MAX_ITEMS,
+  todoText: TODO_TEXT_MAX,
   tags: 10,
   tag: 24,
 };
+
+const todoItemSchema = z.object({
+  id: z.string().max(80, 'ID todo terlalu panjang.').optional(),
+  text: z
+    .string({ error: 'Teks todolist harus berupa teks.' })
+    .trim()
+    .min(1, 'Teks todolist wajib diisi.')
+    .max(TODO_TEXT_MAX, `Setiap todo maksimal ${TODO_TEXT_MAX} karakter.`),
+  done: z.boolean({ error: 'Status todo harus boolean.' }).optional().default(false),
+});
+
+const todoListSchema = z
+  .array(todoItemSchema, { error: 'Todolist harus berupa daftar.' })
+  .max(TODO_MAX_ITEMS, `Maksimal ${TODO_MAX_ITEMS} todo.`);
+
+/** Assigns ids where missing/duplicated and strips control chars; assumes items already validated. */
+export function cleanTodoItems(list) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(list) ? list : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+    if (!text) continue;
+    let id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 80) : newTodoId();
+    while (seen.has(id)) id = newTodoId();
+    seen.add(id);
+    out.push({ id, text: text.slice(0, TODO_TEXT_MAX), done: raw.done === true });
+    if (out.length >= TODO_MAX_ITEMS) break;
+  }
+  return out;
+}
 
 const CONTROL_CHARS = /[\u0000-\u001F]/;
 const LOCAL_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/;
@@ -47,6 +81,8 @@ export const spreadsheetSchema = z.object({
   tags: z.array(z.string({ error: 'Setiap tag harus berupa teks.' }), { error: 'Tag harus berupa daftar teks.' })
     .optional()
     .default([]),
+  todos: todoListSchema.optional(),
+  // Legacy field kept for older clients/backups: converted to todo items when todos is absent.
   notes: z
     .string({ error: 'Catatan harus berupa teks.' })
     .trim()
@@ -125,12 +161,14 @@ export function validateSpreadsheetInput(body) {
     sourceType: pickKey(body, 'sourceType', 'source_type', 'locationType', 'location_type'),
     locationPath: pickKey(body, 'locationPath', 'location_path', 'location'),
     tags: body.tags,
+    todos: body.todos,
     notes: body.notes,
     allowDuplicate: pickKey(body, 'allowDuplicate', 'allow_duplicate'),
     allowMissing: pickKey(body, 'allowMissing', 'allow_missing'),
   };
   if (input.allowDuplicate === undefined) delete input.allowDuplicate;
   if (input.allowMissing === undefined) delete input.allowMissing;
+  if (input.todos === undefined) delete input.todos;
   if (input.notes === undefined) delete input.notes;
   if (input.tags === undefined) delete input.tags;
   if (typeof input.allowDuplicate === 'string' && /^(true|false)$/i.test(input.allowDuplicate)) {
@@ -195,6 +233,13 @@ export function validateSpreadsheetInput(body) {
     return { ok: false, code: 'VALIDATION_ERROR', message: first, details };
   }
 
+  let todos = [];
+  if (raw.todos !== undefined) {
+    if (Array.isArray(src?.todos)) todos = cleanTodoItems(src.todos);
+  } else if (typeof raw.notes === 'string' && raw.notes.trim()) {
+    todos = todosFromNotes(raw.notes);
+  }
+
   const value = {
     name: src.name,
     job: src.job,
@@ -202,7 +247,7 @@ export function validateSpreadsheetInput(body) {
     locationPath: src.locationPath,
     driveFileId: driveFileIdFor(src.sourceType, src.locationPath),
     tags,
-    notes: src.notes,
+    todos,
     allowDuplicate: Boolean(src.allowDuplicate),
     allowMissing: Boolean(src.allowMissing),
   };
@@ -245,6 +290,7 @@ export const backupItemSchema = z.object({
   location: spreadsheetSchema.shape.locationPath.optional(),
   location_type: z.enum(['local', 'link']).optional(),
   tags: z.array(z.string()).optional().default([]),
+  todos: todoListSchema.optional(),
   notes: z.string().max(1000, 'Catatan maksimal 1000 karakter.').optional().default(''),
   openCount: z.number().int().min(0).max(1_000_000_000).optional(),
   open_count: z.number().int().min(0).max(1_000_000_000).optional(),
@@ -273,6 +319,7 @@ export function validateBackupItem(raw) {
   if (sourceType === 'link' && linkError(locationPath)) return { error: 'URL tidak valid.' };
   if (sourceType === 'local' && !isValidLocalPath(locationPath)) return { error: 'Path lokal tidak valid.' };
   if (v.notes.length > LIMITS.notes) return { error: 'Catatan terlalu panjang.' };
+  const todos = Array.isArray(v.todos) ? cleanTodoItems(v.todos) : todosFromNotes(v.notes);
   return {
     value: {
       name,
@@ -281,7 +328,7 @@ export function validateBackupItem(raw) {
       locationPath,
       driveFileId: driveFileIdFor(sourceType, locationPath),
       tags: norm.tags,
-      notes: v.notes,
+      todos,
       openCount: pickKey(v, 'openCount', 'open_count') ?? 0,
       lastOpenedAt: pickKey(v, 'lastOpenedAt', 'last_opened_at') ?? null,
       createdAt: pickKey(v, 'createdAt', 'created_at'),

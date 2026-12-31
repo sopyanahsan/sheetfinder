@@ -113,6 +113,8 @@ export const LIMITS = {
   job: 80,
   location: 500,
   notes: 1000,
+  todos: 50,
+  todoText: 200,
   tags: 10,
   tag: 24,
 } as const;

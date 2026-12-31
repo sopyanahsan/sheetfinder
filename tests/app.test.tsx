@@ -161,7 +161,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         locationPath: String(input.locationPath ?? input.location),
         driveFileId: null,
         tags: (input.tags as string[]) ?? [],
-        notes: String(input.notes ?? ''),
+        todos: (input.todos as SpreadsheetItem['todos']) ?? [],
         fileExt: isLink ? 'link' : 'xlsx',
         locationStatus: isLink ? 'link' : 'ok',
         completeness: 5,
@@ -184,7 +184,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         sourceType: (input.sourceType ?? input.location_type) as SpreadsheetItem['sourceType'],
         locationPath: String(input.locationPath ?? input.location),
         tags: (input.tags as string[]) ?? [],
-        notes: String(input.notes ?? ''),
+        todos: (input.todos as SpreadsheetItem['todos']) ?? prev.todos,
         updatedAt: new Date().toISOString(),
       };
       backend.items = backend.items.map((it) => (it.id === id ? updated : it));
@@ -279,6 +279,13 @@ describe('App — initial load and views', () => {
     expect([...workCard.querySelectorAll('.ready-mini')].map((m) => m.textContent)).toEqual([
       '09.00Masuk', '12.00Istirahat', '18.00Pulang',
     ]);
+
+    const calendarCard = screen.getByRole('region', { name: 'Kalender dan jam' });
+    expect(within(calendarCard).getByText('Waktu lokal')).toBeInTheDocument();
+    expect(calendarCard.querySelectorAll('.calendar-table td')).toHaveLength(35);
+    expect(calendarCard.querySelectorAll('[aria-current="date"]')).toHaveLength(1);
+    expect(calendarCard.querySelector('time')?.textContent).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+    expect(calendarCard.querySelector('.calendar-full-date')?.textContent).toMatch(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
 
     const nav = screen.getByRole('navigation', { name: 'Tampilan utama' });
     expect(within(nav).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Semua', 'Link', 'Cloud', 'Sering Dibuka']);
@@ -453,7 +460,7 @@ describe('App — entry actions and mutation flows', () => {
     expect(await screen.findByText('“Laporan Baru Q1” ditambahkan ke katalog')).toBeInTheDocument();
     expect(backend.calls.create[0]).toMatchObject({
       name: 'Laporan Baru Q1', job: 'Anggaran 2027', location_type: 'link',
-      location: 'https://example.com/sheet-q1', tags: ['q1'], notes: '',
+      location: 'https://example.com/sheet-q1', tags: ['q1'], todos: [],
     });
     await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(12));
     expect(document.querySelector('.card.is-selected .card-name')?.textContent).toBe('Laporan Baru Q1');
@@ -463,6 +470,36 @@ describe('App — entry actions and mutation flows', () => {
     // Unknown hosts get the generic link logo automatically.
     const selected = document.querySelector('.card.is-selected') as HTMLElement;
     expect(within(selected).getByLabelText('Tipe Link')).toHaveAttribute('data-link-kind', 'link');
+  });
+
+  it('opens the todolist popup when a card is clicked and saves edited todos via PATCH', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const card = document.querySelector('.card[data-id="2"]') as HTMLElement;
+    await user.click(card);
+    const dialog = await screen.findByRole('dialog', { name: 'Anggaran Operasional 2027' });
+    expect(within(dialog).getByLabelText('Teks todo 1')).toHaveValue('Dibagikan ke tim finance lewat Google Sheets.');
+    expect(within(dialog).getByLabelText('Tipe Google Sheets')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByLabelText('Tandai selesai: Dibagikan ke tim finance lewat Google Sheets.'));
+    await user.type(within(dialog).getByLabelText('Tambah todo'), 'Cek rumus Q4{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Todolist' }));
+
+    await waitFor(() => expect(backend.calls.update).toHaveLength(1));
+    expect(backend.calls.update[0]).toMatchObject([2, {
+      name: 'Anggaran Operasional 2027',
+      job: 'Anggaran 2027',
+      location_type: 'link',
+      location: 'https://docs.google.com/spreadsheets/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ2027/edit',
+      tags: ['anggaran', '2027'],
+      todos: [
+        { id: 'legacy-2', text: 'Dibagikan ke tim finance lewat Google Sheets.', done: true },
+        { id: expect.any(String), text: 'Cek rumus Q4', done: false },
+      ],
+    }]);
+    expect(await screen.findByText('Todolist disimpan')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Anggaran Operasional 2027' })).toBeNull();
+    expect(document.querySelector('.card[data-id="2"] .pips-count')?.textContent).toBe('5/5');
   });
 
   it('relaxes an active filter when the saved entry would otherwise be hidden', async () => {

@@ -25,6 +25,7 @@ interface ApiItem {
   openCount: number;
   lastOpenedAt: string | null;
   locationStatus: string;
+  todos: Array<{ id: string; text: string; done: boolean }>;
 }
 
 /** Every API call needs X-Workspace-Id: the e2e fixture workspace. */
@@ -113,6 +114,15 @@ test.describe('SheetFinder', () => {
     await expect(page.locator('.work-mini')).toHaveText([/09\.00\s*Masuk/, /12\.00\s*Istirahat/, /18\.00\s*Pulang/]);
     await expect(page.getByRole('img', { name: /^Jam kerja 09\.00–18\.00, istirahat 12\.00–13\.00: \d+% selesai$/ })).toBeVisible();
 
+    // Calendar + clock card beside Jam Kerja: current-month table, one today marker, live clock.
+    const calendarCard = page.getByRole('region', { name: 'Kalender dan jam' });
+    await expect(calendarCard).toBeVisible();
+    await expect(calendarCard.getByText('Waktu lokal')).toBeVisible();
+    await expect(calendarCard.locator('.calendar-table td')).toHaveCount(35);
+    await expect(calendarCard.locator('[aria-current="date"]')).toHaveCount(1);
+    await expect(calendarCard.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+    await expect(calendarCard.locator('.calendar-full-date')).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+
     // Link cards show the auto-detected service logo instead of the generic "LNK" badge.
     await expect(page.locator('.card', { hasText: 'Anggaran Operasional 2027' }).locator('.link-badge')).toHaveAttribute('data-link-kind', 'gs');
     await expect(page.locator('.card', { hasText: 'Anggaran Operasional 2027' }).getByLabel('Tipe Google Sheets')).toBeVisible();
@@ -184,7 +194,7 @@ test.describe('SheetFinder', () => {
       headers: apiHeaders,
       data: {
         name: 'E2E Link Umum', job: 'Anggaran 2027', sourceType: 'link',
-        locationPath: 'https://example.com/e2e-link-umum', tags: [], notes: '',
+        locationPath: 'https://example.com/e2e-link-umum', tags: [], todos: [],
       },
     });
     expect(created.status()).toBe(201);
@@ -192,7 +202,7 @@ test.describe('SheetFinder', () => {
       headers: apiHeaders,
       data: {
         name: 'E2E Form Cognito', job: 'Anggaran 2027', sourceType: 'link',
-        locationPath: 'https://www.cognitoforms.com/MyOrg/MyForm', tags: [], notes: '',
+        locationPath: 'https://www.cognitoforms.com/MyOrg/MyForm', tags: [], todos: [],
       },
     });
     expect(form.status()).toBe(201);
@@ -200,7 +210,7 @@ test.describe('SheetFinder', () => {
       headers: apiHeaders,
       data: {
         name: 'E2E Drive File', job: 'Anggaran 2027', sourceType: 'link',
-        locationPath: 'https://drive.google.com/file/d/1E2eDriveFileId2027AbCdEfGhIjKlMn/view', tags: [], notes: '',
+        locationPath: 'https://drive.google.com/file/d/1E2eDriveFileId2027AbCdEfGhIjKlMn/view', tags: [], todos: [],
       },
     });
     expect(drive.status()).toBe(201);
@@ -249,9 +259,14 @@ test.describe('SheetFinder', () => {
     await expect(page.locator('.card')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Tampilan list' })).toHaveAttribute('aria-pressed', 'true');
 
-    // List selection via click, then Enter opens nothing harmful for links (checked separately).
+    // List selection via click opens the todolist popup; closing it keeps the selection.
     await page.locator('.row', { hasText: 'Anggaran Operasional 2027' }).click();
     await expect(page.locator('.row.is-selected .row-name')).toHaveText('Anggaran Operasional 2027');
+    const rowDetail = page.getByRole('dialog', { name: 'Anggaran Operasional 2027' });
+    await expect(rowDetail).toBeVisible();
+    await expect(rowDetail.getByLabel('Teks todo 1')).toHaveValue('Dibagikan ke tim finance lewat Google Sheets.');
+    await rowDetail.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(rowDetail).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Tampilan grid' }).click();
     await expect(page.locator('.cards .card')).toHaveCount(11);
@@ -399,7 +414,11 @@ test.describe('SheetFinder', () => {
     await add.getByLabel('Tag').fill('e2e, anggaran,');
     await expect(add.getByRole('button', { name: 'Hapus tag e2e' })).toBeVisible();
     await expect(add.getByRole('button', { name: 'Hapus tag anggaran' })).toBeVisible();
-    await add.getByLabel('Catatan').fill('Dibuat oleh pengujian end-to-end.');
+    // Todolist menggantikan Catatan: tambah todo di formulir.
+    await expect(add.getByLabel('Catatan')).toHaveCount(0);
+    await add.getByLabel('Tambah todo').fill('Dibuat oleh pengujian end-to-end.');
+    await add.getByLabel('Tambah todo').press('Enter');
+    await expect(add.getByLabel('Teks todo 1')).toHaveValue('Dibuat oleh pengujian end-to-end.');
     await add.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
 
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -470,17 +489,20 @@ test.describe('SheetFinder', () => {
     await expect(edit).toBeVisible();
     await expect(edit.getByLabel('Nama spreadsheet')).toHaveValue('E2E Anggaran');
     await expect(edit.locator('.tag-chip-text')).toHaveText(['e2e', 'anggaran']);
+    await expect(edit.getByLabel('Teks todo 1')).toHaveValue('Dibuat oleh pengujian end-to-end.');
     await expect(edit.getByText(/Dibuat .* · Diperbarui .* · Dibuka 0×/)).toBeVisible();
     await edit.getByLabel('Nama spreadsheet').fill('E2E Anggaran Revisi');
-    await edit.getByLabel('Catatan').fill('');
+    await edit.getByRole('button', { name: 'Hapus todo: Dibuat oleh pengujian end-to-end.' }).click();
+    await expect(edit.getByText('Belum ada todo.')).toBeVisible();
     await edit.getByRole('button', { name: 'Hapus tag e2e' }).click();
     await edit.getByRole('button', { name: 'Simpan Perubahan' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('.toast-text')).toHaveText('Perubahan disimpan');
     await expect(page.locator('.card')).toHaveCount(12);
     await expect(page.locator('.card.is-selected .card-name')).toHaveText('E2E Anggaran Revisi');
-    // 4/5 criteria: the "anggaran" tag remains, only Catatan is now empty (todo, not error).
+    // 4/5 criteria: the "anggaran" tag remains, only Todolist is now empty (todo, not error).
     await expect(page.locator('.card.is-selected .pip.is-todo')).toHaveCount(1);
+    await expect(page.locator('.card.is-selected .pip[data-criterion="todos"]')).toHaveAttribute('data-state', 'todo');
     await expect(page.locator('.card.is-selected .pips-count')).toHaveText('4/5');
     await expect(page.locator('.card.is-selected .card-tags .tag-chip')).toHaveText(['anggaran']);
 
@@ -498,6 +520,65 @@ test.describe('SheetFinder', () => {
     const remaining = await listItems(page.request);
     expect(remaining).toHaveLength(11);
     expect(remaining.some((it) => it.name.startsWith(E2E_PREFIX))).toBe(false);
+  });
+
+  test('popup todolist: klik kartu menampilkan, menambah, mengedit, menandai selesai, dan menghapus todo', async ({ page, request }) => {
+    const created = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Todo Popup', job: 'Anggaran 2027', sourceType: 'link',
+        locationPath: 'https://example.com/e2e-todo-popup', tags: ['todo'],
+        todos: [{ id: 't1', text: 'Todo awal', done: false }],
+      },
+    });
+    expect(created.status()).toBe(201);
+
+    await gotoSeeded(page);
+    await waitForReady(page, 12);
+    const card = page.locator('.card', { hasText: 'E2E Todo Popup' });
+    await expect(card.locator('.pips-count')).toHaveText('5/5');
+
+    // Klik kartu (bukan tombol Buka) membuka popup todolist — tidak membuka tab baru.
+    await card.click();
+    const popup = page.getByRole('dialog', { name: 'E2E Todo Popup' });
+    await expect(popup).toBeVisible();
+    await expect(popup.getByLabel('Teks todo 1')).toHaveValue('Todo awal');
+    await expect(popup.getByRole('button', { name: 'Simpan Todolist' })).toBeDisabled();
+    await expect(popup.getByText('0/1 selesai')).toBeVisible();
+    await expect(popup.getByRole('button', { name: 'Buka link' })).toBeVisible();
+
+    await popup.getByLabel('Tandai selesai: Todo awal').check();
+    await expect(popup.getByText('1/1 selesai')).toBeVisible();
+    await popup.getByLabel('Teks todo 1').fill('Todo awal revisi');
+
+    await popup.getByLabel('Tambah todo').fill('Todo kedua');
+    await popup.getByLabel('Tambah todo').press('Enter');
+    await expect(popup.getByRole('button', { name: 'Hapus todo: Todo kedua' })).toBeVisible();
+    await popup.getByRole('button', { name: 'Hapus todo: Todo kedua' }).click();
+    await expect(popup.getByRole('button', { name: 'Hapus todo: Todo kedua' })).toHaveCount(0);
+
+    await popup.getByLabel('Tambah todo').fill('Todo ketiga');
+    await popup.getByRole('button', { name: 'Tambahkan todo' }).click();
+    await expect(popup.getByText('1/2 selesai')).toBeVisible();
+
+    await popup.getByRole('button', { name: 'Simpan Todolist' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Todolist disimpan');
+
+    const saved = (await listItems(request)).find((it) => it.name === 'E2E Todo Popup');
+    expect(saved?.todos.map((t) => [t.text, t.done])).toEqual([
+      ['Todo awal revisi', true],
+      ['Todo ketiga', false],
+    ]);
+
+    // Klik ulang kartu menampilkan todo yang sudah tersimpan.
+    await card.click();
+    const reopened = page.getByRole('dialog', { name: 'E2E Todo Popup' });
+    await expect(reopened.getByLabel('Teks todo 1')).toHaveValue('Todo awal revisi');
+    await expect(reopened.getByLabel('Tandai selesai: Todo awal revisi')).toBeChecked();
+    await expect(reopened.getByLabel('Teks todo 2')).toHaveValue('Todo ketiga');
+    await reopened.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(reopened).toHaveCount(0);
   });
 
   test('Perbaiki membuka mode edit dengan fokus di link', async ({ page }) => {
@@ -589,6 +670,9 @@ test.describe('SheetFinder', () => {
     expect(backup.version).toBe(1);
     expect(backup.items).toHaveLength(11);
     expect(backup.items[0]).not.toHaveProperty('id');
+    // New backups carry the todolist (todos) and no legacy Catatan field.
+    expect(backup.items[0]).toHaveProperty('todos');
+    expect(backup.items[0]).not.toHaveProperty('notes');
     // Managed jobs (including ones no entry uses) travel with the backup.
     expect(backup.jobs).toEqual([
       'Administrasi HR', 'Anggaran 2027', 'Laporan Penjualan Q4',
@@ -637,6 +721,8 @@ test.describe('SheetFinder', () => {
 
     const imported = (await listItems(request)).find((it) => it.name === 'E2E Impor');
     expect(imported).toMatchObject({ job: 'Anggaran 2027', locationPath: 'https://example.com/e2e-impor', openCount: 3, sourceType: 'link', driveFileId: null, locationStatus: 'link' });
+    // Backup lama dengan Catatan tetap terimpor: notes dikonversi menjadi todo.
+    expect(imported?.todos).toEqual([{ id: 'legacy-1', text: 'Dari backup uji.', done: false }]);
 
     // Importing a file that is not a SheetFinder backup shows an error toast and changes nothing.
     const badFile = path.join(TMP_DIR, 'bukan-backup.json');
@@ -656,7 +742,7 @@ test.describe('SheetFinder', () => {
       headers: apiHeaders,
       data: {
         name: 'E2E Link Buka', job: 'Anggaran 2027', sourceType: 'link',
-        locationPath: 'http://127.0.0.1:3210/api/health', tags: [], notes: '',
+        locationPath: 'http://127.0.0.1:3210/api/health', tags: [], todos: [],
       },
     });
     expect(created.status()).toBe(201);
@@ -887,13 +973,13 @@ test.describe('SheetFinder', () => {
     await page.keyboard.press('Home');
     await expect(selectedName()).toHaveText('Rekap Penjualan Q4');
 
-    // Enter on a missing entry opens the edit modal focused on the link field (never launches anything).
+    // Enter on the selected entry opens the detail/todolist popup (never launches anything).
     await page.keyboard.press('End');
     await expect(selectedName()).toHaveText('Stok Gudang 2025');
     await page.keyboard.press('Enter');
-    const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
-    await expect(edit).toBeVisible();
-    await expect(edit.getByLabel('Link spreadsheet')).toBeFocused();
+    const detail = page.getByRole('dialog', { name: 'Stok Gudang 2025' });
+    await expect(detail).toBeVisible();
+    await expect(detail.getByLabel('Tambah todo')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 

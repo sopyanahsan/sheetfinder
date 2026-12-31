@@ -13,6 +13,7 @@ import { DATA } from './design/data.mjs';
 import { createLocalSupabase, clientFor } from '../server/local-supabase.js';
 import { createRepo } from '../server/repo.js';
 import { extractDriveFileId } from '../server/link.js';
+import { todosFromNotes } from '../shared/todos.js';
 import { buildXlsx } from './make-xlsx.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,7 +73,7 @@ for (const e of DATA) {
         ['Nama spreadsheet', e.name],
         ['Pekerjaan', e.job],
         ['Tag', e.tags.join(', ') || '—'],
-        ['Catatan', e.notes || '—'],
+        ['Todolist', (e.todos ?? []).map((t) => `${t.done ? '[x]' : '[ ]'} ${t.text}`).join('; ') || '—'],
       ], 'Contoh');
       fs.writeFileSync(e.location, xlsx);
       filesCreated += 1;
@@ -89,7 +90,7 @@ const rows = DATA.map((e) => ({
   locationPath: e.location,
   driveFileId: e.kind === 'link' ? extractDriveFileId(e.location) : null,
   tags: e.tags,
-  notes: e.notes,
+  todos: Array.isArray(e.todos) ? e.todos : todosFromNotes(e.notes),
   locationStatus: e.status,
   openCount: e.openCount,
   lastOpenedAt: e.rank != null ? new Date(now.getTime() - e.rank * 3600 * 1000).toISOString() : null,

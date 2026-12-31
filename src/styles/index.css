@@ -620,7 +620,7 @@ button:disabled {
   z-index: 2;
   flex: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
   gap: 14px;
 }
 
@@ -984,6 +984,290 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0 10px;
+}
+
+/* ---------------------------------------------------------------- calendar + clock widget */
+.calendar-card {
+  container-type: inline-size;
+  container-name: calendar;
+  padding: 9px 16px;
+}
+
+.calendar-layout {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.9fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: stretch;
+}
+
+.calendar-month {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.calendar-month-title {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: -0.2px;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-table {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.calendar-table th {
+  height: 10px;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 10px;
+  color: var(--dim);
+  text-align: center;
+}
+
+.calendar-table abbr {
+  text-decoration: none;
+}
+
+.calendar-table td {
+  position: relative;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--soft);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-table td.is-outside {
+  color: #808a96;
+  font-weight: 400;
+}
+
+/* The highlight is absolutely positioned so it never inflates the table row height. */
+.calendar-table td[aria-current='date'] {
+  z-index: 1;
+}
+
+.calendar-today {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 15px;
+  border-radius: 5px;
+  background: var(--lime);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.calendar-now {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.calendar-clock-label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.calendar-clock-label i {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+.calendar-clock-time {
+  margin: 1px 0 0;
+  font-family: var(--font-ui);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 29px;
+  letter-spacing: -0.9px;
+  color: var(--white);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-sec {
+  margin-left: 1px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.calendar-date {
+  min-width: 0;
+}
+
+.calendar-weekday {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  color: var(--lime);
+  white-space: nowrap;
+}
+
+.calendar-full-date {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Three summary cards make Jam Kerja narrower at 961-1279px; tighten its footer without
+   changing the mobile layout, where the card is full width again. */
+@media (min-width: 961px) {
+  .work-card .ready-bottom {
+    gap: 6px;
+  }
+
+  .work-card .ready-mini {
+    padding: 0 6px;
+  }
+
+  .work-card .ready-mini-value {
+    width: 34px;
+  }
+
+  .work-card .ready-mini-dot {
+    margin-right: 4px;
+  }
+
+  .work-card .ready-check {
+    width: 104px;
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+}
+
+/* When the calendar card spans the full summary row (961-1279px), switch it to a wider,
+   calmer composition instead of stretching the compact two-column layout. */
+@container calendar (min-width: 660px) {
+  .calendar-layout {
+    grid-template-columns: 340px minmax(0, 1fr);
+    column-gap: 30px;
+  }
+
+  .calendar-month-title {
+    font-size: 14px;
+    line-height: 16px;
+  }
+
+  .calendar-table th {
+    height: 12px;
+    font-size: 9.5px;
+    line-height: 12px;
+  }
+
+  .calendar-table td {
+    font-size: 11px;
+    line-height: 12px;
+  }
+
+  .calendar-today {
+    width: 21px;
+    height: 15px;
+    border-radius: 5px;
+    font-size: 10.5px;
+  }
+
+  .calendar-now {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .calendar-clock {
+    flex: none;
+  }
+
+  .calendar-clock-label {
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .calendar-clock-time {
+    font-size: 34px;
+    line-height: 36px;
+    letter-spacing: -1.1px;
+  }
+
+  .calendar-sec {
+    font-size: 13px;
+  }
+
+  .calendar-date {
+    padding-left: 24px;
+    border-left: 1px solid #ffffff12;
+  }
+
+  .calendar-weekday {
+    font-size: 14px;
+    line-height: 18px;
+    color: var(--white);
+  }
+
+  .calendar-full-date {
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 17px;
+    color: var(--muted);
+  }
 }
 
 .ready-meter {
@@ -2883,6 +3167,423 @@ button:disabled {
   display: block;
 }
 
+/* ---------------------------------------------------------------- entry detail + todolist popup */
+.modal.detail-modal {
+  width: 480px;
+  height: auto;
+  max-height: calc(100vh - 36px);
+  padding: 20px 24px 20px;
+  overflow-y: auto;
+}
+
+.detail-modal .modal-close {
+  left: auto;
+  right: 18px;
+  top: 18px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-right: 40px;
+  min-width: 0;
+}
+
+.detail-head-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.detail-title {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  line-height: 23px;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-sub {
+  margin: 1px 0 0;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.detail-link-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 11px;
+  background: var(--dark);
+  box-shadow: inset 0 0 0 1px #ffffff1a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-link-kind {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  color: #c9d3bf;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.detail-link-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #9ca3af;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-open-btn {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--light);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.15s ease;
+}
+
+.detail-open-btn:hover {
+  background: var(--white);
+}
+
+.detail-open-btn:active {
+  transform: scale(0.97);
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.detail-todo-form {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-todo-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.detail-section-label {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+
+.detail-todo-count {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.detail-modal .todo-list {
+  max-height: 210px;
+}
+
+.detail-modal .todo-row {
+  min-height: 34px;
+}
+
+.detail-error {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 14px;
+  color: #ff8a94;
+}
+
+.detail-meta {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  line-height: 13px;
+  color: #6b7280;
+}
+
+.detail-actions {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff0f;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.detail-actions .btn-lime {
+  min-width: 142px;
+}
+
+/* ---------------------------------------------------------------- todolist editor */
+.todo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.modal-todo {
+  position: absolute;
+  left: 24px;
+  top: 450px;
+  width: 432px;
+}
+
+.modal.is-form-tall {
+  height: 730px;
+}
+
+.modal.is-form-tall .modal-slot {
+  top: 602px;
+}
+
+.modal.is-form-tall .modal-divider {
+  top: 654px;
+}
+
+.modal.is-form-tall .modal-actions {
+  top: 668px;
+}
+
+.todo-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.todo-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--dark);
+  box-shadow: inset 0 0 0 1px #ffffff1a;
+  outline: none;
+  color: #f3f4f6;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.todo-input::placeholder {
+  color: #6b7280;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.todo-input:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+}
+
+.todo-input:focus,
+.todo-input:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--lime),
+    0 0 0 3px rgba(180, 255, 41, 0.13);
+}
+
+.todo-input.has-error {
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+.todo-add-btn {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--lime);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.todo-add-btn:hover:not(:disabled) {
+  background: var(--lime-hover);
+}
+
+.todo-add-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.todo-add-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4145 transparent;
+}
+
+.todo-row {
+  flex: none;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.todo-row[data-done='true'] {
+  background: rgba(180, 255, 41, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(180, 255, 41, 0.16);
+}
+
+.todo-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--lime);
+  cursor: pointer;
+}
+
+.todo-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #f3f4f6;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+}
+
+.todo-text::placeholder {
+  color: #6b7280;
+}
+
+.todo-text:focus {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(180, 255, 41, 0.45);
+}
+
+.todo-text.is-done {
+  color: #8b948c;
+  text-decoration: line-through;
+}
+
+.todo-del {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8a93a0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.todo-del:hover:not(:disabled) {
+  background: rgba(255, 77, 94, 0.14);
+  color: #ff8a94;
+}
+
+.todo-empty {
+  margin: 0;
+  padding: 2px 2px 0;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  color: #6b7280;
+}
+
+.todo-error {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 12px;
+  color: #ff8a94;
+}
+
 .field-error {
   position: absolute;
   left: 24px;
@@ -4456,6 +5157,27 @@ button:disabled {
 }
 
 /* ---------------------------------------------------------------- responsive layout */
+@media (max-width: 1279px) {
+  .summary-row {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr);
+  }
+
+  .calendar-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 960px) {
+  .summary-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .calendar-card {
+    grid-column: auto;
+  }
+}
+
 @media (max-width: 1240px) {
   .row {
     grid-template-columns: 34px minmax(0, 0.8fr) 118px minmax(0, 1.1fr) 80px auto;
@@ -4669,6 +5391,57 @@ button:disabled {
     font-size: 14px;
   }
 
+  .calendar-card {
+    padding: 9px 12px;
+  }
+
+  .calendar-layout {
+    column-gap: 12px;
+  }
+
+  /* Mobile Jam Kerja footer: stack value over label so "Masuk / Istirahat / Pulang" stays readable. */
+  .work-card .ready-bottom {
+    gap: 5px;
+  }
+
+  .work-card .ready-mini {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    padding: 0 6px;
+  }
+
+  .work-card .ready-mini-value {
+    width: auto;
+    font-size: 13px;
+    line-height: 15px;
+  }
+
+  .work-card .ready-mini-dot {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    width: 5px;
+    height: 5px;
+    margin-right: 0;
+  }
+
+  .work-card .ready-mini-label {
+    flex: none;
+    width: 100%;
+    font-size: 8.5px;
+    line-height: 10px;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .work-card .ready-check {
+    width: 96px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+
   .notch {
     width: 100%;
     max-width: 332px;
@@ -4769,7 +5542,7 @@ button:disabled {
   }
 }
 
-@media (max-width: 900px), (max-height: 680px) {
+@media (max-width: 960px), (max-height: 680px), (max-width: 1279px) and (max-height: 740px) {
   .app-shell {
     height: auto;
     min-height: 100vh;

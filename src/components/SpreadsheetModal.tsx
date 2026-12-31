@@ -4,9 +4,11 @@ import { ApiError, createSpreadsheet, updateSpreadsheet } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useEscape, useFocusTrap } from '../lib/hooks';
 import { ConfirmDiscardModal } from './ConfirmDiscardModal';
+import { TodoListEditor } from './TodoListEditor';
 import type { DraftInput, SpreadsheetItem, ToastKind } from '../lib/types';
 import {
   EMPTY_FORM,
+  cleanTodos,
   formFromItem,
   hasErrors,
   parseTagsClient,
@@ -29,7 +31,7 @@ export interface SpreadsheetModalProps {
 
 type FieldKey = keyof FormErrors;
 
-const FIELD_ORDER: FieldKey[] = ['name', 'job', 'location', 'tags', 'notes'];
+const FIELD_ORDER: FieldKey[] = ['name', 'job', 'location', 'tags', 'todos'];
 
 /** Add / Edit modal (480×662): client validation mirrored from the server, tag chips, inline confirmations. */
 export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, onClose, onSaved }: SpreadsheetModalProps) {
@@ -63,7 +65,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
   const jobOptionRefs = useRef<Array<HTMLLIElement | null>>([]);
   const locationRef = useRef<HTMLInputElement | null>(null);
   const tagInputRef = useRef<HTMLInputElement | null>(null);
-  const notesRef = useRef<HTMLTextAreaElement | null>(null);
+  const todoAddRef = useRef<HTMLInputElement | null>(null);
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const savingRef = useRef(false);
   savingRef.current = saving;
@@ -73,7 +75,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
     job: jobRef,
     location: locationRef,
     tags: tagInputRef,
-    notes: notesRef,
+    todos: todoAddRef,
   };
 
   const jobQuery = values.job.trim().toLowerCase();
@@ -93,9 +95,12 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
   const dirty = useMemo(() => {
     const a = initialValues;
     const sameBase = values.name === a.name && values.job === a.job && values.location_type === a.location_type
-      && values.location === a.location && values.notes === a.notes;
+      && values.location === a.location;
     const sameTags = tags.length === initialTags.length && tags.every((t, i) => t === initialTags[i]);
-    return !(sameBase && sameTags && tagDraft.trim() === '');
+    const sameTodos = values.todos.length === a.todos.length && values.todos.every((t, i) => (
+      t.id === a.todos[i].id && t.text === a.todos[i].text && t.done === a.todos[i].done
+    ));
+    return !(sameBase && sameTags && sameTodos && tagDraft.trim() === '');
   }, [values, tags, tagDraft, initialValues, initialTags]);
 
   const requestClose = useCallback(() => {
@@ -134,10 +139,8 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
   const setField = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setFormError(null);
-    if (key !== 'notes') {
-      const errKey: FieldKey | null = key === 'tagsInput' ? 'tags' : key === 'name' || key === 'job' || key === 'location' ? key : null;
-      if (errKey) setErrors((prev) => (prev[errKey] ? { ...prev, [errKey]: undefined } : prev));
-    }
+    const errKey: FieldKey | null = key === 'tagsInput' ? 'tags' : key === 'name' || key === 'job' || key === 'location' || key === 'todos' ? key : null;
+    if (errKey) setErrors((prev) => (prev[errKey] ? { ...prev, [errKey]: undefined } : prev));
   };
 
   /** Validates the draft tag text and appends it to the chips. Returns the new list or null when invalid. */
@@ -270,7 +273,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
       location_type: 'link',
       location: values.location.trim(),
       tags: finalTags,
-      notes: values.notes.trim(),
+      todos: cleanTodos(values.todos),
       ...(allowDup ? { allow_duplicate: true } : {}),
       ...(allowMissing ? { allow_missing: true } : {}),
     };
@@ -343,7 +346,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
       }}
     >
       <div
-        className="modal"
+        className="modal is-form-tall"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -526,22 +529,18 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
           </div>
           {errors.tags && <p className="field-error" id="sf-tags-err" style={{ top: 421 }}>{errors.tags}</p>}
 
-          {/* Catatan */}
-          <label className="field-label" htmlFor="sf-notes" style={{ top: 432 }}>Catatan</label>
-          <span className="field-helper" style={{ top: 433 }}>Opsional</span>
-          <textarea
-            ref={notesRef}
-            id="sf-notes"
-            className={`field-input field-textarea${errors.notes ? ' has-error' : ''}`}
-            style={{ top: 450 }}
-            value={values.notes}
-            maxLength={1200}
-            placeholder="Konteks singkat: isi, periode, siapa yang memakai…"
-            aria-invalid={errors.notes ? 'true' : undefined}
-            aria-describedby={errors.notes ? 'sf-notes-err' : undefined}
-            onChange={(e) => setField('notes', e.target.value)}
-          />
-          {errors.notes && <p className="field-error" id="sf-notes-err" style={{ top: 523 }}>{errors.notes}</p>}
+          {/* Todolist */}
+          <label className="field-label" htmlFor="sf-todo-add" style={{ top: 432 }}>Todolist</label>
+          <span className="field-helper" style={{ top: 433 }}>Opsional · checklist</span>
+          <div className="modal-todo">
+            <TodoListEditor
+              todos={values.todos}
+              onChange={(next) => setField('todos', next)}
+              idPrefix="sf-todo"
+              inputRef={todoAddRef}
+              error={errors.todos}
+            />
+          </div>
 
           {/* Status slot: inline confirmation > general error > callout */}
           <div className="modal-slot">

@@ -26,6 +26,12 @@ Desain dibuat langsung di **FigCraft Desktop** (dokumen `SheetFinder — Workspa
 - **Ponsel (≤560px)**: filter bar menjadi 3 baris — [jumlah][pekerjaan][kelola] / [status][tag] / [cari] — dengan label dropdown tidak terpotong; modal formulir mengikuti lebar viewport (`.modal` maks 420px, bidang absolut `right: 24px`, tombol aksi melebar) dan popover saran ikut menyempit.
 - Frame FigCraft dan `design/previews/*.png` tetap menjadi acuan token, komponen, dan state v2; untuk tata letak aktual ikuti spesifikasi v3–v4 di atas.
 
+**Pembaruan implementasi v5 (widget kalender & jam):**
+- **Kartu ketiga di `.summary-row`**: `CalendarClockCard` (region "Kalender dan jam") menjadi kartu ketiga setelah KPI dan Jam Kerja. Tinggi tetap 122 px, radius 24, permukaan `--card`, garis dalam `#FFFFFF12`, sehingga sejajar dengan dua kartu lain.
+- **Isi**: kalender bulan berjalan (Senin sampai Minggu, 5 atau 6 baris, hari ini blok lime 19×15 dengan `aria-current="date"`, tanggal bulan lain memakai `#808A96`), jam lokal live `HH:MM:SS` (28 px, detik 11,5 px muted), nama hari, dan tanggal lengkap Indonesia (`31 Desember 2026`). Tidak ada tombol; kartu hanya informasi.
+- **Grid ringkasan**: `>= 1280px` tiga kolom `1.05fr / 1.3fr / 0.9fr`; `961–1279px` dua kolom (KPI dan Jam Kerja sebaris, kalender melebar penuh di baris kedua; container query `calendar` >= 660px membuat bulan 340px, jam 34px, dan tanggal di kanan); `<= 960px` satu kolom dan halaman menggulir. Pada `961–1279px` footer Jam Kerja dirapatkan agar label `Masuk / Istirahat / Pulang` tidak terpotong; pada `<= 560px` nilai dan label disusun dua baris.
+- **Frame FigCraft**: `11 · Widget Kalender & Jam` (x = 14400) memuat baris ringkasan 1360px, mode lebar 925px, detail 2×, token, dan aturan.
+
 | Berkas | Keterangan |
 | --- | --- |
 | `design/SheetFinder.figcraft` | Dokumen FigCraft (salinan dari `C:\Users\lenovo\Documents\ArtCraft\Agents\FigCraft\SheetFinder.figcraft`) |
@@ -43,7 +49,7 @@ Desain dibuat langsung di **FigCraft Desktop** (dokumen `SheetFinder — Workspa
   node scripts/design/build-design.mjs --save          # simpan .figcraft ke folder agen FigCraft
   node scripts/design/export-previews.mjs              # ekspor PNG 2x ke design/previews/ + salin .figcraft ke design/
   ```
-  Key frame: `all list local link frequent attention empty modal styleguide drawer`.
+  Key frame: `all list local link frequent attention empty modal styleguide drawer calendar`.
 - Ubah angka/data di `scripts/design/data.mjs` (fixture 11 entri + selector), tampilan di `scripts/design/screens.mjs`, `styleguide.mjs`, `kit.mjs`.
 
 ## Daftar frame (Page 1, kiri → kanan)
@@ -60,6 +66,7 @@ Desain dibuat langsung di **FigCraft Desktop** (dokumen `SheetFinder — Workspa
 | 08 | Modal Tambah Spreadsheet | Overlay + modal radius 28, form terisi contoh "Rekap Cuti 2027", toggle Lokal/Link, tag chips, callout, tombol Batal/Simpan |
 | 09 | Design System | 10 swatch warna, skala tipografi, badge status (gelap & terang), badge tipe file, skala radius, tombol/ikon, 3 state ProgressRing, 3 state SegmentedMeter, MilestoneSteps 3/5, aturan gerak |
 | 10 | Drawer Aktivitas & Toast | Drawer kanan 400px (tab Aktivitas/Data & Backup/Tentang) berisi 5 terakhir dibuka, 5 paling sering dibuka, file hilang; toast sukses di bawah tengah |
+| 11 | Widget Kalender & Jam | Tiga kartu ringkasan 1360px, mode lebar 925px, detail 2× 696×244, token warna, dan aturan perilaku |
 
 Belum dibuat sebagai frame terpisah (ikuti spesifikasi di bagian "State yang belum digambar"): kartu terpilih (state seleksi), modal Edit, dialog konfirmasi Hapus, tab Data & Backup & tab Tentang di drawer, toast error/info, menu sort terbuka, state loading/error API, dan varian "database masih kosong".
 

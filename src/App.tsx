@@ -32,10 +32,12 @@ import { TopBar } from './components/TopBar';
 import { PageHeader } from './components/PageHeader';
 import { KpiCard } from './components/KpiCard';
 import { WorkHoursCard } from './components/WorkHoursCard';
+import { CalendarClockCard } from './components/CalendarClockCard';
 import { FilterBar } from './components/FilterBar';
 import { ListPanel } from './components/ListPanel';
 import { Toast } from './components/Toast';
 import { SpreadsheetModal } from './components/SpreadsheetModal';
+import { TodoDetailModal } from './components/TodoDetailModal';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import { ImportConfirmModal, type PendingImport } from './components/ImportConfirmModal';
 import { JobsModal } from './components/JobsModal';
@@ -99,6 +101,7 @@ export default function App() {
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; item?: SpreadsheetItem; focusLocation?: boolean; key: number } | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SpreadsheetItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [jobsOpen, setJobsOpen] = useState(false);
@@ -175,6 +178,7 @@ export default function App() {
     setJobList([]);
     setSelectedId(null);
     setModal(null);
+    setDetailId(null);
     setDeleteTarget(null);
     setPendingImport(null);
     setJobsOpen(false);
@@ -276,6 +280,21 @@ export default function App() {
   }, []);
 
   const openFix = useCallback((item: SpreadsheetItem) => openEdit(item, true), [openEdit]);
+
+  const openDetail = useCallback((item: SpreadsheetItem) => {
+    setSortOpen(false);
+    setSelectedId(item.id);
+    setDetailId(item.id);
+  }, []);
+
+  const detailItem = detailId == null ? null : items.find((it) => it.id === detailId) ?? null;
+
+  const handleTodoSaved = useCallback((saved: SpreadsheetItem) => {
+    setDetailId(null);
+    setItems((prev) => prev.map((it) => (it.id === saved.id ? saved : it)));
+    showToast('success', 'Todolist disimpan');
+    void reload();
+  }, [reload, showToast]);
 
   // ---------------------------------------------------------------- job management
   const openJobs = useCallback(() => {
@@ -510,7 +529,7 @@ export default function App() {
   }, [resetBusy, showToast, workspace]);
 
   // ---------------------------------------------------------------- keyboard shortcuts
-  const modalOpen = modal !== null || deleteTarget !== null || pendingImport !== null || jobsOpen || resetOpen;
+  const modalOpen = modal !== null || detailId !== null || deleteTarget !== null || pendingImport !== null || jobsOpen || resetOpen;
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
@@ -579,8 +598,7 @@ export default function App() {
       const item = rows.find((r) => r.id === selectedId) ?? rows[current];
       if (!item) return;
       e.preventDefault();
-      if (item.locationStatus === 'missing') openFix(item);
-      else void handleOpen(item);
+      openDetail(item);
     }
   };
 
@@ -660,6 +678,8 @@ export default function App() {
         />
 
         <WorkHoursCard />
+
+        <CalendarClockCard />
       </div>
 
       <FilterBar
@@ -702,6 +722,7 @@ export default function App() {
         onVerify={handleVerify}
         onAdd={openAdd}
         onSelect={setSelectedId}
+        onDetail={openDetail}
         onOpen={(item) => void handleOpen(item)}
         onFix={openFix}
         onCopy={(item) => void handleCopy(item)}
@@ -726,6 +747,16 @@ export default function App() {
           onExportJson={() => void handleExportJson()}
           onImportJson={handleImportJson}
           onVerify={() => void handleVerify()}
+        />
+      )}
+
+      {detailItem && (
+        <TodoDetailModal
+          key={detailItem.id}
+          item={detailItem}
+          onClose={() => setDetailId(null)}
+          onSaved={handleTodoSaved}
+          onOpenLink={(item) => void handleOpen(item)}
         />
       )}
 

@@ -11,6 +11,8 @@ export interface EntryProps {
   opening: boolean;
   now: number;
   onSelect: (id: number) => void;
+  /** Opens the detail/todolist popup for the entry. */
+  onDetail: (item: SpreadsheetItem) => void;
   onOpen: (item: SpreadsheetItem) => void;
   onFix: (item: SpreadsheetItem) => void;
   onCopy: (item: SpreadsheetItem) => void;
@@ -21,7 +23,7 @@ export interface EntryProps {
 const tagWidth = (tag: string): number => Math.max(30, Math.round(tag.length * 5.2 + 16));
 
 /** Preview card (fluid width, 138px tall) used in Grid mode. */
-export function GridCard({ item, selected, opening, now, onSelect, onOpen, onFix, onCopy, onEdit, onDelete }: EntryProps) {
+export function GridCard({ item, selected, opening, now, onSelect, onDetail, onOpen, onFix, onCopy, onEdit, onDelete }: EntryProps) {
   const missing = item.locationStatus === 'missing';
   const st = STATUS[item.locationStatus];
   const path = shortLocation(item);
@@ -43,13 +45,14 @@ export function GridCard({ item, selected, opening, now, onSelect, onOpen, onFix
       data-status={item.locationStatus}
       aria-label={`${item.name} — ${item.job} — ${st.label}`}
       tabIndex={selected ? 0 : -1}
-      onClick={() => onSelect(item.id)}
-      onDoubleClick={() => (missing ? onFix(item) : onOpen(item))}
+      onClick={() => {
+        onSelect(item.id);
+        onDetail(item);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && e.target === e.currentTarget) {
           e.preventDefault();
-          if (missing) onFix(item);
-          else onOpen(item);
+          onDetail(item);
         }
       }}
     >

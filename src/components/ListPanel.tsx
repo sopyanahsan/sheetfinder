@@ -30,6 +30,7 @@ export interface ListPanelProps {
   onVerify: () => void;
   onAdd: () => void;
   onSelect: (id: number) => void;
+  onDetail: (item: SpreadsheetItem) => void;
   onOpen: (item: SpreadsheetItem) => void;
   onFix: (item: SpreadsheetItem) => void;
   onCopy: (item: SpreadsheetItem) => void;
@@ -43,7 +44,7 @@ export function ListPanel(props: ListPanelProps) {
     title, rows, view, tab, tabCounts, layout, selectedId, openingId, now,
     loading, error, emptyKind, canReset, verifying,
     onTab, onLayout, onExportCsv, onReset, onRetry, onShowAll, onVerify, onAdd,
-    onSelect, onOpen, onFix, onCopy, onEdit, onDelete,
+    onSelect, onDetail, onOpen, onFix, onCopy, onEdit, onDelete,
   } = props;
 
   const showSkeleton = loading;
@@ -172,6 +173,7 @@ export function ListPanel(props: ListPanelProps) {
                   opening={openingId === item.id}
                   now={now}
                   onSelect={onSelect}
+                  onDetail={onDetail}
                   onOpen={onOpen}
                   onFix={onFix}
                   onCopy={onCopy}
@@ -190,6 +192,7 @@ export function ListPanel(props: ListPanelProps) {
                   opening={openingId === item.id}
                   now={now}
                   onSelect={onSelect}
+                  onDetail={onDetail}
                   onOpen={onOpen}
                   onFix={onFix}
                   onCopy={onCopy}
