@@ -258,7 +258,7 @@ const kpiValues = () => [...document.querySelectorAll('.kpi-value')].map((el) =>
 }));
 
 describe('App — initial load and views', () => {
-  it('loads the catalog, shows per-view KPIs and the Jam Kerja widget, and selects the top card once', async () => {
+  it('loads the catalog, shows per-view KPIs and the calendar widget, and selects the top card once', async () => {
     await renderApp();
     expect(screen.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(11);
@@ -268,17 +268,11 @@ describe('App — initial load and views', () => {
       { label: 'Link Online', value: '4' },
     ]);
 
-    // The old readiness card was replaced by the automatic working-hours widget.
+    // The old readiness + Jam Kerja cards are gone; only the calendar & clock card remains beside KPI.
     expect(screen.queryByText('Kesiapan Koleksi')).toBeNull();
-    const workCard = screen.getByRole('region', { name: 'Jam Kerja' });
-    expect(workCard).toBeInTheDocument();
-    expect(within(workCard).getByText('Jam Kerja')).toBeInTheDocument();
-    expect(workCard.querySelector('.ready-badge')?.textContent).toMatch(/^(Belum mulai|Jam kerja|Istirahat|Selesai)$/);
-    expect(screen.getByRole('img', { name: /^Jam kerja 09\.00–18\.00, istirahat 12\.00–13\.00: \d+% selesai$/ })).toBeInTheDocument();
-    expect([...workCard.querySelectorAll('.work-seg')]).toHaveLength(9);
-    expect([...workCard.querySelectorAll('.ready-mini')].map((m) => m.textContent)).toEqual([
-      '09.00Masuk', '12.00Istirahat', '18.00Pulang',
-    ]);
+    expect(screen.queryByRole('region', { name: 'Jam Kerja' })).toBeNull();
+    expect(screen.queryByText('Jam Kerja')).toBeNull();
+    expect(document.querySelector('.work-card')).toBeNull();
 
     const calendarCard = screen.getByRole('region', { name: 'Kalender dan jam' });
     expect(within(calendarCard).getByText('Waktu lokal')).toBeInTheDocument();

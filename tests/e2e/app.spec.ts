@@ -95,7 +95,7 @@ async function openDrawerTab(page: Page, tab: 'Aktivitas' | 'Data & Backup' | 'T
 }
 
 test.describe('SheetFinder', () => {
-  test('render awal: 11 kartu, KPI, widget Jam Kerja, ikon link otomatis, kartu pertama terpilih', async ({ page }) => {
+  test('render awal: 11 kartu, KPI, widget Kalender & Jam, ikon link otomatis, kartu pertama terpilih', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
 
@@ -104,17 +104,12 @@ test.describe('SheetFinder', () => {
     await expect(kpiValue(page, 'File Lokal')).toHaveAttribute('aria-label', '7');
     await expect(kpiValue(page, 'Link Online')).toHaveAttribute('aria-label', '4');
 
-    // The old readiness card is replaced by the live Jam Kerja widget (09.00–18.00, 8h work + 1h break).
-    await expect(page.getByRole('region', { name: 'Jam Kerja' })).toBeVisible();
+    // The old readiness and Jam Kerja cards are gone; only the calendar & clock card remains.
     await expect(page.getByText('Kesiapan Koleksi')).toHaveCount(0);
-    await expect(page.locator('.work-card .ready-badge')).toHaveText(/^(Belum mulai|Jam kerja|Istirahat|Selesai)$/);
-    await expect(page.locator('.work-seg')).toHaveCount(9);
-    await expect(page.locator('.work-seg.is-break')).toHaveCount(1);
-    await expect(page.locator('.work-seg.is-break')).toHaveAttribute('data-hour', '12');
-    await expect(page.locator('.work-mini')).toHaveText([/09\.00\s*Masuk/, /12\.00\s*Istirahat/, /18\.00\s*Pulang/]);
-    await expect(page.getByRole('img', { name: /^Jam kerja 09\.00–18\.00, istirahat 12\.00–13\.00: \d+% selesai$/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Jam Kerja' })).toHaveCount(0);
+    await expect(page.locator('.work-card')).toHaveCount(0);
 
-    // Calendar + clock card beside Jam Kerja: current-month table, one today marker, live clock.
+    // Calendar + clock card beside the KPI card: current-month table, one today marker, live clock.
     const calendarCard = page.getByRole('region', { name: 'Kalender dan jam' });
     await expect(calendarCard).toBeVisible();
     await expect(calendarCard.getByText('Waktu lokal')).toBeVisible();
@@ -638,7 +633,7 @@ test.describe('SheetFinder', () => {
 
     await drawer.getByRole('tab', { name: 'Tentang' }).click();
     await expect(drawer.getByText('Versi 1.0.0 · Supabase Postgres · tanpa akun')).toBeVisible();
-    await expect(drawer.getByRole('heading', { name: 'JAM KERJA' })).toBeVisible();
+    await expect(drawer.getByRole('heading', { name: 'KALENDER & JAM' })).toBeVisible();
     await expect(drawer.getByRole('heading', { name: 'DETEKSI LINK OTOMATIS' })).toBeVisible();
     await expect(drawer.locator('.d-shortcut')).toHaveCount(6);
 

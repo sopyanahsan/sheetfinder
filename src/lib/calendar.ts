@@ -1,5 +1,5 @@
 // Pure helpers behind the "Kalender dan jam" widget.
-// All values come from the device's local date, matching the Jam Kerja widget.
+// Pure helpers behind the "Kalender & Jam" widget.
 
 export const WEEKDAYS_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
 export const WEEKDAYS_LONG = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'] as const;

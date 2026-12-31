@@ -7,7 +7,7 @@ export interface CalendarClockCardProps {
 }
 
 /**
- * Compact summary card beside Jam Kerja: current-month calendar with today marked, a live
+ * Compact summary card beside the KPI card: current-month calendar with today marked, a live
  * local clock, and the full Indonesian date (weekday, day, month, year).
  */
 export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {

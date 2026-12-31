@@ -207,13 +207,13 @@ export function Drawer({
                 Katalog pribadi untuk spreadsheet kerja: catat nama, pekerjaan, link Google Drive/Sheets, OneDrive, SharePoint, Dropbox, atau cloud publik lain, tag, dan todolist; buka langsung dari satu layar.
               </p>
 
-              <h3 className="d-section-title">JAM KERJA</h3>
+              <h3 className="d-section-title">KALENDER &amp; JAM</h3>
               <div className="d-card is-soft">
                 <p className="d-note">
-                  <strong>Jam kerja 09.00–18.00</strong>: 8 jam kerja efektif ditambah 1 jam istirahat (12.00–13.00), total 9 jam. Widget Jam Kerja menghitung otomatis status (Belum mulai, Jam kerja, Istirahat, Selesai), progres 8 jam kerja, dan sisa waktu.
+                  Kartu <strong>Kalender &amp; Jam</strong> berjalan otomatis setiap detik mengikuti waktu perangkat: kalender bulan berjalan dengan hari ini disorot lime (Senin sebagai kolom pertama), jam lokal 24 jam <strong>HH:MM:SS</strong>, nama hari, dan tanggal lengkap Indonesia.
                 </p>
                 <p className="d-note">
-                  Warna lime menandai jam kerja, amber menandai istirahat, dan abu menandai di luar jam kerja. Jadwal ini berlaku setiap hari tanpa kalender hari libur.
+                  Tanggal dan jam dihitung dari zona waktu lokal perangkat; tidak ada kalender hari libur atau jadwal kerja khusus.
                 </p>
               </div>
 

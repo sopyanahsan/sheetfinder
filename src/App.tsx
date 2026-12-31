@@ -31,7 +31,6 @@ import type {
 import { TopBar } from './components/TopBar';
 import { PageHeader } from './components/PageHeader';
 import { KpiCard } from './components/KpiCard';
-import { WorkHoursCard } from './components/WorkHoursCard';
 import { CalendarClockCard } from './components/CalendarClockCard';
 import { FilterBar } from './components/FilterBar';
 import { ListPanel } from './components/ListPanel';
@@ -676,8 +675,6 @@ export default function App() {
           activeJob={filters.job}
           onJobChip={(job) => setFilters((prev) => ({ ...prev, job: prev.job === job ? '' : job }))}
         />
-
-        <WorkHoursCard />
 
         <CalendarClockCard />
       </div>

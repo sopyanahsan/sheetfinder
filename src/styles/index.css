@@ -614,13 +614,13 @@ button:disabled {
   font-weight: 500;
 }
 
-/* ---------------------------------------------------------------- summary row (KPI + readiness) */
+/* ---------------------------------------------------------------- summary row (KPI + calendar) */
 .summary-row {
   position: relative;
   z-index: 2;
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -939,53 +939,6 @@ button:disabled {
   color: var(--soft);
 }
 
-/* ---------------------------------------------------------------- work-hours widget */
-.work-card .ready-value {
-  letter-spacing: -0.4px;
-}
-
-.work-meter {
-  display: flex;
-  width: 100%;
-  height: 8px;
-  gap: 3px;
-}
-
-.work-seg {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  border-radius: 2.5px;
-  background: #2a2f33;
-  overflow: hidden;
-}
-
-.work-seg > i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: block;
-  border-radius: 2.5px;
-  background: var(--lime);
-  transition: width 0.45s ease;
-}
-
-.work-seg.is-break > i {
-  background: var(--amber);
-}
-
-.work-mini {
-  cursor: default;
-}
-
-.work-pill {
-  cursor: default;
-  user-select: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 10px;
-}
-
 /* ---------------------------------------------------------------- calendar + clock widget */
 .calendar-card {
   container-type: inline-size;
@@ -1168,33 +1121,7 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
-/* Three summary cards make Jam Kerja narrower at 961-1279px; tighten its footer without
-   changing the mobile layout, where the card is full width again. */
-@media (min-width: 961px) {
-  .work-card .ready-bottom {
-    gap: 6px;
-  }
-
-  .work-card .ready-mini {
-    padding: 0 6px;
-  }
-
-  .work-card .ready-mini-value {
-    width: 34px;
-  }
-
-  .work-card .ready-mini-dot {
-    margin-right: 4px;
-  }
-
-  .work-card .ready-check {
-    width: 104px;
-    padding: 0 8px;
-    font-size: 10.5px;
-  }
-}
-
-/* When the calendar card spans the full summary row (961-1279px), switch it to a wider,
+/* When the calendar card spans a wide row, switch it to a wider,
    calmer composition instead of stretching the compact two-column layout. */
 @container calendar (min-width: 660px) {
   .calendar-layout {
@@ -5157,16 +5084,6 @@ button:disabled {
 }
 
 /* ---------------------------------------------------------------- responsive layout */
-@media (max-width: 1279px) {
-  .summary-row {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr);
-  }
-
-  .calendar-card {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 960px) {
   .summary-row {
     grid-template-columns: minmax(0, 1fr);
@@ -5397,49 +5314,6 @@ button:disabled {
 
   .calendar-layout {
     column-gap: 12px;
-  }
-
-  /* Mobile Jam Kerja footer: stack value over label so "Masuk / Istirahat / Pulang" stays readable. */
-  .work-card .ready-bottom {
-    gap: 5px;
-  }
-
-  .work-card .ready-mini {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 1px;
-    padding: 0 6px;
-  }
-
-  .work-card .ready-mini-value {
-    width: auto;
-    font-size: 13px;
-    line-height: 15px;
-  }
-
-  .work-card .ready-mini-dot {
-    position: absolute;
-    top: 8px;
-    right: 6px;
-    width: 5px;
-    height: 5px;
-    margin-right: 0;
-  }
-
-  .work-card .ready-mini-label {
-    flex: none;
-    width: 100%;
-    font-size: 8.5px;
-    line-height: 10px;
-    overflow: visible;
-    text-overflow: clip;
-  }
-
-  .work-card .ready-check {
-    width: 96px;
-    padding: 0 6px;
-    font-size: 10px;
   }
 
   .notch {
