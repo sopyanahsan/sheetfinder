@@ -2,7 +2,9 @@ import type { CSSProperties, MouseEvent } from 'react';
 import { ArrowUpRight, Copy, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import { extStyle, STATUS } from '../lib/constants';
 import { statusBadgeWidth } from '../lib/format';
+import { detectLinkKind, linkKindLabel } from '../lib/link';
 import type { LocationStatus, SpreadsheetItem } from '../lib/types';
+import { LinkKindIcon } from './LinkKindIcon';
 
 export function stop(e: MouseEvent): void {
   e.stopPropagation();
@@ -19,6 +21,34 @@ export function ExtBadge({ ext, size = 34, className }: { ext: string; size?: nu
       title={`Tipe file: ${label}`}
     >
       {label}
+    </span>
+  );
+}
+
+/**
+ * Type badge in cards/rows. Links get the auto-detected service logo (Google Sheets, Drive,
+ * Docs, Slides, Forms, OneDrive, SharePoint, Dropbox, or generic link); legacy local files keep
+ * their file-extension text badge.
+ */
+export function SourceBadge({
+  item,
+  size = 34,
+}: {
+  item: Pick<SpreadsheetItem, 'sourceType' | 'locationPath' | 'fileExt'>;
+  size?: number;
+}) {
+  if (item.sourceType !== 'link') return <ExtBadge ext={item.fileExt} size={size} />;
+  const kind = detectLinkKind(item.locationPath);
+  const label = linkKindLabel(kind);
+  return (
+    <span
+      className={`ext-badge link-badge is-${kind}${size < 34 ? ' is-small' : ''}`}
+      style={{ width: size, height: size, borderRadius: size >= 34 ? 10 : 8 }}
+      aria-label={`Tipe ${label}`}
+      title={`Sumber: ${label}`}
+      data-link-kind={kind}
+    >
+      <LinkKindIcon kind={kind} />
     </span>
   );
 }

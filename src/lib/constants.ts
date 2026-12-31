@@ -73,11 +73,10 @@ export function extStyle(ext: string): { bg: string; text: string } {
 export const JOB_PALETTE = ['#B4FF29', '#7CC4FF', '#C58BFF', '#FFD24D', '#5EEAD4', '#FF9BC2'];
 
 export const NAV_VIEWS: { id: ViewId; label: string; title: string; width: number }[] = [
-  { id: 'all', label: 'Semua', title: 'Semua Spreadsheet', width: 76 },
-  { id: 'local', label: 'Lokal', title: 'File Lokal', width: 66 },
-  { id: 'link', label: 'Link', title: 'Link Online', width: 60 },
+  { id: 'all', label: 'Semua', title: 'Semua Spreadsheet', width: 80 },
+  { id: 'link', label: 'Link', title: 'Link Online', width: 64 },
+  { id: 'cloud', label: 'Cloud', title: 'Cloud Drive', width: 72 },
   { id: 'frequent', label: 'Sering Dibuka', title: 'Sering Dibuka', width: 116 },
-  { id: 'attention', label: 'Perlu Dicek', title: 'Perlu Dicek', width: 104 },
 ];
 
 export function viewTitle(view: ViewId): string {
@@ -90,9 +89,9 @@ export const TABS: { id: TabId; label: string; width: number }[] = [
   { id: 'missing', label: 'File Hilang', width: 104 },
 ];
 
-/** Default notch tab per view (Perlu Dicek opens on "File Hilang"). */
-export function defaultTabFor(view: ViewId): TabId {
-  return view === 'attention' ? 'missing' : 'all';
+/** Default notch tab per view (every top-level view opens on "Semua"). */
+export function defaultTabFor(_view: ViewId): TabId {
+  return 'all';
 }
 
 export const SORT_OPTIONS: { id: SortId; label: string }[] = [

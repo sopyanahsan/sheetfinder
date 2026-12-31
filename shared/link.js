@@ -145,6 +145,68 @@ export function locationError(sourceType, location) {
   return null;
 }
 
+/**
+ * Recognizes the cloud service behind a spreadsheet link so the UI can show the right brand icon
+ * and filter cloud links. Pure URL inspection — no network calls.
+ * @param {unknown} url
+ * @returns {import('./link.d.ts').LinkKind}
+ */
+export function detectLinkKind(url) {
+  if (!isValidHttpUrl(url)) return 'link';
+  const u = new URL(String(url).trim());
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  const path = u.pathname.toLowerCase();
+  if (host === 'docs.google.com') {
+    if (path.startsWith('/spreadsheets')) return 'gs';
+    if (path.startsWith('/document')) return 'gdoc';
+    if (path.startsWith('/presentation')) return 'gslides';
+    if (path.startsWith('/forms')) return 'gforms';
+    if (path.startsWith('/drive')) return 'gdrive';
+    return 'link';
+  }
+  if (host === 'sheets.google.com') return 'gs';
+  if (host === 'drive.google.com') return 'gdrive';
+  if (
+    host === '1drv.ms' || host.endsWith('.1drv.ms')
+    || host === 'onedrive.live.com' || host.endsWith('.onedrive.live.com')
+    || host === 'onedrive.com' || host.endsWith('.onedrive.com')
+  ) return 'onedrive';
+  if (host.endsWith('.sharepoint.com') && host !== 'sharepoint.com') return 'sharepoint';
+  if (host === 'dropbox.com' || host.endsWith('.dropbox.com')) return 'dropbox';
+  return 'link';
+}
+
+/** @type {Record<import('./link.d.ts').LinkKind, string>} */
+export const LINK_KIND_LABELS = {
+  gs: 'Google Sheets',
+  gdrive: 'Google Drive',
+  gdoc: 'Google Docs',
+  gslides: 'Google Slides',
+  gforms: 'Google Forms',
+  onedrive: 'OneDrive',
+  sharepoint: 'SharePoint',
+  dropbox: 'Dropbox',
+  link: 'Link',
+};
+
+/**
+ * Human label for a detected link kind.
+ * @param {import('./link.d.ts').LinkKind} kind
+ * @returns {string}
+ */
+export function linkKindLabel(kind) {
+  return LINK_KIND_LABELS[kind] ?? LINK_KIND_LABELS.link;
+}
+
+/**
+ * True when the URL points to a recognized cloud storage / docs service (Google Workspace,
+ * OneDrive, SharePoint, Dropbox). Generic http(s) links and local files are not cloud links.
+ * @param {unknown} url
+ */
+export function isCloudLink(url) {
+  return detectLinkKind(url) !== 'link';
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

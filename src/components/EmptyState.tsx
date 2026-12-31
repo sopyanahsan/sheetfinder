@@ -1,15 +1,16 @@
-import { CircleAlert, FileSpreadsheet, History, Link2, Plus, RefreshCw, Search, ShieldCheck, Folder } from 'lucide-react';
+import { CircleAlert, FileSpreadsheet, History, Link2, Plus, RefreshCw, Search } from 'lucide-react';
 import type { EmptyKind, TabCounts } from '../lib/selectors';
 import type { ViewId } from '../lib/types';
 
 export interface EmptyStateProps {
   kind: Exclude<EmptyKind, null> | 'error';
   view: ViewId;
+  /** Kept for callers that still pass verification state. */
   verifying?: boolean;
   onReset: () => void;
   onAdd: () => void;
   onShowAll: () => void;
-  onVerify: () => void;
+  onVerify?: () => void;
   onRetry: () => void;
 }
 
@@ -22,7 +23,7 @@ interface Content {
 }
 
 /** Empty / error panel states (search-empty frame 07, database-empty, per-view empty, API error). */
-export function EmptyState({ kind, view, verifying, onReset, onAdd, onShowAll, onVerify, onRetry }: EmptyStateProps) {
+export function EmptyState({ kind, view, onReset, onAdd, onShowAll, onRetry }: EmptyStateProps) {
   const darkBtn = (label: string, icon: React.ReactNode, onClick: () => void, disabled = false) => (
     <button type="button" className="empty-btn is-dark" onClick={onClick} disabled={disabled}>
       {icon}
@@ -35,7 +36,6 @@ export function EmptyState({ kind, view, verifying, onReset, onAdd, onShowAll, o
       {label}
     </button>
   );
-  const resetIcon = <RefreshCw size={13} strokeWidth={2.1} className={verifying ? 'spin' : undefined} aria-hidden="true" />;
 
   let c: Content;
   if (kind === 'error') {
@@ -70,29 +70,29 @@ export function EmptyState({ kind, view, verifying, onReset, onAdd, onShowAll, o
     const allBtn = (dark: boolean) => (dark
       ? darkBtn('Lihat semua spreadsheet', <Search size={13} strokeWidth={2} aria-hidden="true" />, onShowAll)
       : lightBtn('Lihat semua spreadsheet', <Search size={13} strokeWidth={2} aria-hidden="true" />, onShowAll));
-    if (view === 'attention') {
-      c = {
-        icon: <ShieldCheck size={28} strokeWidth={1.7} aria-hidden="true" />,
-        tone: 'neutral',
-        title: 'Semua file lokal aman',
-        desc: 'Tidak ada file hilang pada koleksi ini. Verifikasi ulang kapan saja untuk memastikan lokasinya masih ada.',
-        actions: (
-          <>
-            {darkBtn(verifying ? 'Mengecek…' : 'Verifikasi lokasi', resetIcon, onVerify, verifying)}
-            {lightBtn('Lihat semua spreadsheet', <Search size={13} strokeWidth={2} aria-hidden="true" />, onShowAll)}
-          </>
-        ),
-      };
-    } else if (view === 'frequent') {
+    if (view === 'frequent') {
       c = {
         icon: <History size={28} strokeWidth={1.7} aria-hidden="true" />,
         tone: 'neutral',
         title: 'Belum ada yang pernah dibuka',
-        desc: 'Buka file atau link dari daftar; entri yang paling sering dibuka akan muncul di sini.',
+        desc: 'Buka link dari daftar; entri yang paling sering dibuka akan muncul di sini.',
         actions: (
           <>
             {allBtn(true)}
             {addBtn(false)}
+          </>
+        ),
+      };
+    } else if (view === 'cloud') {
+      c = {
+        icon: <Link2 size={28} strokeWidth={1.7} aria-hidden="true" />,
+        tone: 'neutral',
+        title: 'Belum ada link cloud',
+        desc: 'Tambahkan link Google Drive/Sheets, OneDrive, SharePoint, atau Dropbox untuk melihatnya di sini.',
+        actions: (
+          <>
+            {addBtn(true)}
+            {allBtn(false)}
           </>
         ),
       };
@@ -101,20 +101,7 @@ export function EmptyState({ kind, view, verifying, onReset, onAdd, onShowAll, o
         icon: <Link2 size={28} strokeWidth={1.7} aria-hidden="true" />,
         tone: 'neutral',
         title: 'Belum ada link online',
-        desc: 'Tambahkan spreadsheet berupa link (Google Sheets atau lainnya) untuk melihatnya di sini.',
-        actions: (
-          <>
-            {addBtn(true)}
-            {allBtn(false)}
-          </>
-        ),
-      };
-    } else if (view === 'local') {
-      c = {
-        icon: <Folder size={28} strokeWidth={1.7} aria-hidden="true" />,
-        tone: 'neutral',
-        title: 'Belum ada file lokal',
-        desc: 'Tambahkan spreadsheet berupa file di komputer ini (xlsx, xls, csv) untuk melihatnya di sini.',
+        desc: 'Tambahkan spreadsheet berupa link publik (Google Drive/Sheets, OneDrive, Dropbox, atau cloud lain) untuk melihatnya di sini.',
         actions: (
           <>
             {addBtn(true)}

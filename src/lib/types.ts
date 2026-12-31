@@ -1,4 +1,4 @@
-export type ViewId = 'all' | 'local' | 'link' | 'frequent' | 'attention';
+export type ViewId = 'all' | 'link' | 'cloud' | 'frequent';
 export type TabId = 'all' | 'verified' | 'missing';
 export type SortId = 'last_opened' | 'name' | 'job' | 'created';
 export type LocationType = 'local' | 'link';

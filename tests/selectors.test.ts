@@ -82,24 +82,16 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     ]);
   });
 
-  it('local view: 7 entries, readiness 89%, KPIs Total Lokal / Terverifikasi / File Hilang', () => {
-    const sel = select({ view: 'local' });
-    expect(sel.rows).toHaveLength(7);
-    expect(sel.rows.every((it) => it.sourceType === 'local')).toBe(true);
-    expect(sel.tabCounts).toEqual({ all: 7, verified: 5, missing: 2 });
-    const summary = summarize('local', sel.rows, buildJobStyles(FIXTURE));
-    expect(summary).toMatchObject({ n: 7, pct: 89, badge: { label: 'Sehat' } });
+  it('cloud view: Google Workspace and other cloud links, KPIs Total Cloud / Google Drive / Cloud Lainnya', () => {
+    const sel = select({ view: 'cloud' });
+    expect(sel.rows.map((it) => it.id).sort()).toEqual([2, 4, 6, 8]);
+    expect(sel.tabCounts).toEqual({ all: 4, verified: 4, missing: 0 });
+    const summary = summarize('cloud', sel.rows, buildJobStyles(FIXTURE));
+    expect(summary).toMatchObject({ n: 4, pct: 95, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
-      { label: 'Total Lokal', value: 7 },
-      { label: 'Terverifikasi', value: 5 },
-      { label: 'File Hilang', value: 2, color: '#FF8A94' },
-    ]);
-
-    const verifiedOnly = summarize('local', select({ view: 'local', tab: 'verified' }).rows, buildJobStyles(FIXTURE));
-    expect(verifiedOnly.kpis).toEqual([
-      { label: 'Total Lokal', value: 5 },
-      { label: 'Terverifikasi', value: 5 },
-      { label: 'File Hilang', value: 0, color: undefined },
+      { label: 'Total Cloud', value: 4 },
+      { label: 'Google Drive', value: 3 },
+      { label: 'Cloud Lainnya', value: 1 },
     ]);
   });
 
@@ -140,21 +132,25 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(viewDataset(many, 'frequent').map((it) => it.openCount)).toEqual([20, 19, 18, 17, 16, 15, 14, 13, 12, 11]);
   });
 
-  it('attention view: 2 missing files, 70% amber, KPIs File Hilang / Pekerjaan Terdampak / Total Spreadsheet', () => {
-    const sel = select({ view: 'attention', tab: 'missing' });
-    expect(sel.rows.map((it) => it.name)).toEqual(['Rekap Lembur November', 'Stok Gudang 2025']);
-    expect(sel.tabCounts).toEqual({ all: 2, verified: 0, missing: 2 });
-    const summary = summarize('attention', sel.rows, buildJobStyles(FIXTURE));
-    expect(summary).toMatchObject({ n: 2, pct: 70, badge: { label: 'Perlu perhatian', color: '#FFD24D' }, ringColor: '#FFD24D' });
-    expect(summary.bars.map((b) => [b.label, b.count, b.pct])).toEqual([
-      ['Administrasi HR', 1, 100],
-      ['Manajemen Stok', 1, 100],
-      ['—', 0, 0],
+  it('link and cloud views differ on generic links; legacy local entries stay in Semua only', () => {
+    const withGeneric: SpreadsheetItem[] = [
+      ...FIXTURE,
+      { ...byId(2), id: 200, name: 'Link Umum', locationPath: 'https://example.com/sheet-publik', fileExt: 'link', openCount: 0, lastOpenedAt: null },
+    ];
+    expect(viewDataset(withGeneric, 'link').map((it) => it.id)).toEqual(expect.arrayContaining([2, 4, 6, 8, 200]));
+    expect(viewDataset(withGeneric, 'cloud').map((it) => it.id).sort((a, b) => a - b)).toEqual([2, 4, 6, 8]);
+    expect(viewDataset(FIXTURE, 'all')).toHaveLength(11);
+    const cloudSummary = summarize('cloud', viewDataset(withGeneric, 'cloud'), buildJobStyles(FIXTURE));
+    expect(cloudSummary.kpis).toEqual([
+      { label: 'Total Cloud', value: 4 },
+      { label: 'Google Drive', value: 3 },
+      { label: 'Cloud Lainnya', value: 1 },
     ]);
-    expect(summary.kpis).toEqual([
-      { label: 'File Hilang', value: 2, color: '#FF8A94' },
-      { label: 'Pekerjaan Terdampak', value: 2 },
-      { label: 'Total Spreadsheet', value: 2 },
+    const linkSummary = summarize('link', viewDataset(withGeneric, 'link'), buildJobStyles(FIXTURE));
+    expect(linkSummary.kpis).toEqual([
+      { label: 'Total Link', value: 5 },
+      { label: 'Google Sheets', value: 3 },
+      { label: 'Link Lainnya', value: 2 },
     ]);
   });
 
@@ -257,9 +253,14 @@ describe('empty states', () => {
     expect(noItems.isEmpty).toBe(true);
     expect(noItems.emptyKind).toBe('database');
 
-    const linksOnly = FIXTURE.filter((it) => it.sourceType === 'link');
-    expect(select({ items: linksOnly, view: 'local' }).emptyKind).toBe('view');
-    expect(select({ items: linksOnly, view: 'attention' }).emptyKind).toBe('view');
+    const localOnly = FIXTURE.filter((it) => it.sourceType === 'local');
+    expect(select({ items: localOnly, view: 'link' }).emptyKind).toBe('view');
+    expect(select({ items: localOnly, view: 'cloud' }).emptyKind).toBe('view');
+    const genericOnly: SpreadsheetItem[] = [
+      { ...byId(2), id: 200, locationPath: 'https://example.com/sheet-publik', fileExt: 'link' },
+    ];
+    expect(select({ items: genericOnly, view: 'cloud' }).emptyKind).toBe('view');
+    expect(select({ items: genericOnly, view: 'link' }).rows).toHaveLength(1);
 
     const noFilterMatch = select({ filters: filters({ query: 'tidak-ada-yang-cocok' }) });
     expect(noFilterMatch.isEmpty).toBe(true);
@@ -345,19 +346,16 @@ describe('readiness thresholds and summary details', () => {
     expect(tabCountsOf([])).toEqual({ all: 0, verified: 0, missing: 0 });
   });
 
-  it('kpisFor handles unchecked local files explicitly', () => {
+  it('kpisFor handles unchecked local files explicitly and counts cloud families', () => {
     const withUnchecked: SpreadsheetItem[] = FIXTURE.map((it) => (it.id === 3 ? { ...it, locationStatus: 'unchecked' as const } : it));
     const summary = summarize('all', withUnchecked, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ healthy: 8, missing: 2, unchecked: 1 });
     expect(tabCountsOf(withUnchecked)).toEqual({ all: 11, verified: 8, missing: 2 });
-    const local = summarize('local', withUnchecked.filter((it) => it.sourceType === 'local'), buildJobStyles(FIXTURE));
-    expect(local.kpis).toEqual([
-      { label: 'Total Lokal', value: 7 },
-      { label: 'Terverifikasi', value: 4 },
-      { label: 'File Hilang', value: 2, color: '#FF8A94' },
-    ]);
-    expect(kpisFor('link', withUnchecked.filter((it) => it.sourceType === 'link'), { healthy: 4, missing: 0, unchecked: 0 }))
+    const links = withUnchecked.filter((it) => it.sourceType === 'link');
+    expect(kpisFor('link', links, { healthy: 4, missing: 0, unchecked: 0 }))
       .toEqual([{ label: 'Total Link', value: 4 }, { label: 'Google Sheets', value: 3 }, { label: 'Link Lainnya', value: 1 }]);
+    expect(kpisFor('cloud', links, { healthy: 4, missing: 0, unchecked: 0 }))
+      .toEqual([{ label: 'Total Cloud', value: 4 }, { label: 'Google Drive', value: 3 }, { label: 'Cloud Lainnya', value: 1 }]);
   });
 });
 

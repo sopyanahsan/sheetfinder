@@ -94,7 +94,7 @@ async function openDrawerTab(page: Page, tab: 'Aktivitas' | 'Data & Backup' | 'T
 }
 
 test.describe('SheetFinder', () => {
-  test('render awal: 11 kartu, KPI, kesiapan 91%, kartu pertama terpilih', async ({ page }) => {
+  test('render awal: 11 kartu, KPI, widget Jam Kerja, ikon link otomatis, kartu pertama terpilih', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
 
@@ -102,11 +102,23 @@ test.describe('SheetFinder', () => {
     await expect(kpiValue(page, 'Total Spreadsheet')).toHaveAttribute('aria-label', '11');
     await expect(kpiValue(page, 'File Lokal')).toHaveAttribute('aria-label', '7');
     await expect(kpiValue(page, 'Link Online')).toHaveAttribute('aria-label', '4');
-    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 91%' })).toBeVisible();
-    await expect(page.locator('.ready-badge')).toHaveText('Sehat');
-    await expect(page.locator('.meter-cell')).toHaveCount(20);
-    await expect(page.locator('.meter-cell[data-kind="healthy"]')).toHaveCount(16);
-    await expect(page.locator('.meter-cell[data-kind="missing"]')).toHaveCount(4);
+
+    // The old readiness card is replaced by the live Jam Kerja widget (09.00–18.00, 8h work + 1h break).
+    await expect(page.getByRole('region', { name: 'Jam Kerja' })).toBeVisible();
+    await expect(page.getByText('Kesiapan Koleksi')).toHaveCount(0);
+    await expect(page.locator('.work-card .ready-badge')).toHaveText(/^(Belum mulai|Jam kerja|Istirahat|Selesai)$/);
+    await expect(page.locator('.work-seg')).toHaveCount(9);
+    await expect(page.locator('.work-seg.is-break')).toHaveCount(1);
+    await expect(page.locator('.work-seg.is-break')).toHaveAttribute('data-hour', '12');
+    await expect(page.locator('.work-mini')).toHaveText([/09\.00\s*Masuk/, /12\.00\s*Istirahat/, /18\.00\s*Pulang/]);
+    await expect(page.getByRole('img', { name: /^Jam kerja 09\.00–18\.00, istirahat 12\.00–13\.00: \d+% selesai$/ })).toBeVisible();
+
+    // Link cards show the auto-detected service logo instead of the generic "LNK" badge.
+    await expect(page.locator('.card', { hasText: 'Anggaran Operasional 2027' }).locator('.link-badge')).toHaveAttribute('data-link-kind', 'gs');
+    await expect(page.locator('.card', { hasText: 'Anggaran Operasional 2027' }).getByLabel('Tipe Google Sheets')).toBeVisible();
+    await expect(page.locator('.card', { hasText: 'Produksi Bulanan' }).locator('.link-badge')).toHaveAttribute('data-link-kind', 'onedrive');
+    await expect(page.locator('.card', { hasText: 'Produksi Bulanan' }).getByLabel('Tipe OneDrive')).toBeVisible();
+    await expect(page.locator('.card', { hasText: 'Rekap Penjualan Q4' }).getByLabel('Tipe XLSX')).toBeVisible();
 
     await expect(page.getByRole('tab', { name: 'Semua · 11' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tab', { name: 'Terverifikasi · 9' })).toBeVisible();
@@ -123,48 +135,37 @@ test.describe('SheetFinder', () => {
     await expect(selected.locator('.card-stat')).toHaveText('2 jam lalu · 7×');
   });
 
-  test('navigasi lima view dengan label KPI masing-masing', async ({ page }) => {
+  test('navigasi empat view: Semua, Link, Cloud, Sering Dibuka dengan label KPI masing-masing', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
 
     const nav = page.getByRole('navigation', { name: 'Tampilan utama' });
-
-    await nav.getByRole('button', { name: 'Perlu Dicek' }).click();
-    await expect(page.getByRole('heading', { name: 'Perlu Dicek', level: 1 })).toBeVisible();
-    await expect(page.locator('.card')).toHaveCount(2);
-    await expect(page.locator('.card.is-selected')).toHaveCount(0);
-    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 70%' })).toBeVisible();
-    await expect(page.locator('.ready-badge')).toHaveText('Perlu perhatian');
-    await expect(page.locator('.meter-cell[data-kind="missing"]')).toHaveCount(20);
-    await expect(kpiValue(page, 'File Hilang')).toHaveAttribute('aria-label', '2');
-    await expect(kpiValue(page, 'Pekerjaan Terdampak')).toHaveAttribute('aria-label', '2');
-    await expect(kpiValue(page, 'Total Spreadsheet')).toHaveAttribute('aria-label', '2');
-    await expect(page.getByRole('tab', { name: 'File Hilang · 2' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('.card.is-missing')).toHaveCount(2);
-    await expect(page.locator('.primary-pill.is-fix')).toHaveCount(2);
-
-    await nav.getByRole('button', { name: 'Lokal', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'File Lokal', level: 1 })).toBeVisible();
-    await expect(page.locator('.card')).toHaveCount(7);
-    await expect(kpiValue(page, 'Total Lokal')).toHaveAttribute('aria-label', '7');
-    await expect(kpiValue(page, 'Terverifikasi')).toHaveAttribute('aria-label', '5');
-    await expect(kpiValue(page, 'File Hilang')).toHaveAttribute('aria-label', '2');
-    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 89%' })).toBeVisible();
+    await expect(nav.getByRole('button')).toHaveText(['Semua', 'Link', 'Cloud', 'Sering Dibuka']);
+    await expect(nav.getByRole('button', { name: 'Lokal' })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Perlu Dicek' })).toHaveCount(0);
 
     await nav.getByRole('button', { name: 'Link', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Link Online', level: 1 })).toBeVisible();
     await expect(page.locator('.card')).toHaveCount(4);
+    await expect(page.locator('.card.is-selected')).toHaveCount(0);
     await expect(kpiValue(page, 'Total Link')).toHaveAttribute('aria-label', '4');
     await expect(kpiValue(page, 'Google Sheets')).toHaveAttribute('aria-label', '3');
     await expect(kpiValue(page, 'Link Lainnya')).toHaveAttribute('aria-label', '1');
-    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 95%' })).toBeVisible();
+
+    await nav.getByRole('button', { name: 'Cloud', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Cloud Drive', level: 1 })).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(4);
+    await expect(kpiValue(page, 'Total Cloud')).toHaveAttribute('aria-label', '4');
+    await expect(kpiValue(page, 'Google Drive')).toHaveAttribute('aria-label', '3');
+    await expect(kpiValue(page, 'Cloud Lainnya')).toHaveAttribute('aria-label', '1');
+    await expect(page.locator('.card .link-badge[data-link-kind="gs"]')).toHaveCount(3);
+    await expect(page.locator('.card .link-badge[data-link-kind="onedrive"]')).toHaveCount(1);
 
     await nav.getByRole('button', { name: 'Sering Dibuka' }).click();
     await expect(page.locator('.card')).toHaveCount(9);
     await expect(kpiValue(page, 'Ditampilkan (maks 10)')).toHaveAttribute('aria-label', '9');
     await expect(kpiValue(page, 'Total Dibuka')).toHaveAttribute('aria-label', '26');
     await expect(kpiValue(page, 'Rata-rata Dibuka')).toHaveAttribute('aria-label', '2,9×');
-    await expect(page.getByRole('img', { name: 'Kesiapan koleksi 96%' })).toBeVisible();
     // Sort control is locked in this view.
     await page.locator('.sort-btn').click();
     await expect(page.getByRole('menu', { name: 'Urutkan daftar' })).toBeVisible();
@@ -175,6 +176,32 @@ test.describe('SheetFinder', () => {
     await nav.getByRole('button', { name: 'Semua', exact: true }).click();
     await expect(page.locator('.card')).toHaveCount(11);
     await expect(page.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeVisible();
+  });
+
+  test('deteksi link otomatis: link umum dapat ikon Link dan hanya muncul di tab Link, bukan Cloud', async ({ page, request }) => {
+    const created = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Link Umum', job: 'Anggaran 2027', sourceType: 'link',
+        locationPath: 'https://example.com/e2e-link-umum', tags: [], notes: '',
+      },
+    });
+    expect(created.status()).toBe(201);
+
+    await gotoSeeded(page);
+    await waitForReady(page, 12);
+    const general = page.locator('.card', { hasText: 'E2E Link Umum' });
+    await expect(general.locator('.link-badge')).toHaveAttribute('data-link-kind', 'link');
+    await expect(general.getByLabel('Tipe Link')).toBeVisible();
+
+    const nav = page.getByRole('navigation', { name: 'Tampilan utama' });
+    await nav.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.locator('.card')).toHaveCount(5);
+    await expect(kpiValue(page, 'Link Lainnya')).toHaveAttribute('aria-label', '2');
+
+    await nav.getByRole('button', { name: 'Cloud', exact: true }).click();
+    await expect(page.locator('.card')).toHaveCount(4);
+    await expect(page.locator('.card', { hasText: 'E2E Link Umum' })).toHaveCount(0);
   });
 
   test('toggle Grid/List tersimpan setelah reload', async ({ page }) => {
@@ -446,7 +473,6 @@ test.describe('SheetFinder', () => {
   test('Perbaiki membuka mode edit dengan fokus di link', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
-    await page.getByRole('navigation', { name: 'Tampilan utama' }).getByRole('button', { name: 'Perlu Dicek' }).click();
     const card = page.locator('.card', { hasText: 'Rekap Lembur November' });
     await card.getByRole('button', { name: /Perbaiki lokasi/ }).click();
     const edit = page.getByRole('dialog', { name: 'Edit Spreadsheet' });
@@ -473,10 +499,10 @@ test.describe('SheetFinder', () => {
     await expect(page.locator('.card.is-selected .card-name')).toHaveText('Rekap Penjualan Q4');
   });
 
-  test('Cek lokasi memverifikasi ulang dan melaporkan hasil', async ({ page }) => {
+  test('Verifikasi lokasi memverifikasi ulang dan melaporkan hasil', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
-    await page.getByRole('button', { name: 'Cek lokasi' }).click();
+    await page.getByRole('button', { name: 'Verifikasi lokasi' }).click();
     await expect(page.locator('.toast-text')).toHaveText('Verifikasi selesai · 9 lokasi sehat, 2 file hilang.');
     await expect(page.locator('.card')).toHaveCount(11);
     await expect(page.locator('.card.is-missing')).toHaveCount(2);
@@ -501,7 +527,8 @@ test.describe('SheetFinder', () => {
 
     await drawer.getByRole('tab', { name: 'Tentang' }).click();
     await expect(drawer.getByText('Versi 1.0.0 · Supabase Postgres · tanpa akun')).toBeVisible();
-    await expect(drawer.getByText('RUMUS KESIAPAN KOLEKSI')).toBeVisible();
+    await expect(drawer.getByRole('heading', { name: 'JAM KERJA' })).toBeVisible();
+    await expect(drawer.getByRole('heading', { name: 'DETEKSI LINK OTOMATIS' })).toBeVisible();
     await expect(drawer.locator('.d-shortcut')).toHaveCount(6);
 
     await page.keyboard.press('Escape');

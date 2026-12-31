@@ -31,7 +31,7 @@ import type {
 import { TopBar } from './components/TopBar';
 import { PageHeader } from './components/PageHeader';
 import { KpiCard } from './components/KpiCard';
-import { ReadinessCard } from './components/ReadinessCard';
+import { WorkHoursCard } from './components/WorkHoursCard';
 import { FilterBar } from './components/FilterBar';
 import { ListPanel } from './components/ListPanel';
 import { Toast } from './components/Toast';
@@ -659,13 +659,7 @@ export default function App() {
           onJobChip={(job) => setFilters((prev) => ({ ...prev, job: prev.job === job ? '' : job }))}
         />
 
-        <ReadinessCard
-          summary={summary}
-          view={view}
-          verifying={verifying}
-          onCheck={handleVerify}
-          onInfo={() => setDrawer('about')}
-        />
+        <WorkHoursCard />
       </div>
 
       <FilterBar

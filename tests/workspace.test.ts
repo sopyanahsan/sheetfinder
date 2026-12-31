@@ -22,9 +22,12 @@ import {
 import {
   DRIVE_URL_HINT,
   ONEDRIVE_URL_HINT,
+  detectLinkKind,
   extractDriveFileId,
+  isCloudLink,
   isOneDriveLink,
   isValidUuid,
+  linkKindLabel,
   locationError,
   normalizeUuid,
   parseWorkspaceFromSearch,
@@ -223,6 +226,35 @@ describe('Google Drive / OneDrive link rules', () => {
     expect(locationError('local', 'C:\\Data\\Kerja\\rekap.xlsx')).toBeNull();
     expect(locationError('local', '\\server\\share\\file.xlsx')).toBe('Path lokal harus absolut, contoh C:\\Folder\\file.xlsx atau \\\\server\\share\\file.xlsx.');
     expect(locationError('local', 'relatif.xlsx')).toContain('Path lokal harus absolut');
+  });
+
+  it('detectLinkKind auto-detects the cloud service behind a URL', () => {
+    const cases: Array<[string, string, string]> = [
+      ['https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gs', 'Google Sheets'],
+      ['https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gdoc', 'Google Docs'],
+      ['https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gslides', 'Google Slides'],
+      ['https://docs.google.com/forms/d/e/1FAIpQLSf-FormId1234567890/viewform', 'gforms', 'Google Forms'],
+      ['https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view', 'gdrive', 'Google Drive'],
+      ['https://docs.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345', 'gdrive', 'Google Drive'],
+      ['https://onedrive.live.com/x/Produksi/produksi-bulanan.xlsx', 'onedrive', 'OneDrive'],
+      ['https://1drv.ms/x/s!AbCdEfGh', 'onedrive', 'OneDrive'],
+      ['https://contoso.sharepoint.com/sites/hr/absensi.xlsx', 'sharepoint', 'SharePoint'],
+      ['https://www.dropbox.com/s/abcdefgh/stok.xlsx', 'dropbox', 'Dropbox'],
+      ['https://example.com/files/budget.xlsx', 'link', 'Link'],
+    ];
+    for (const [url, kind, label] of cases) {
+      expect(detectLinkKind(url)).toBe(kind);
+      expect(linkKindLabel(detectLinkKind(url))).toBe(label);
+    }
+    expect(detectLinkKind('C:\\Data\\rekap.xlsx')).toBe('link');
+    expect(detectLinkKind('bukan url')).toBe('link');
+    expect(detectLinkKind(null)).toBe('link');
+
+    expect(isCloudLink('https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit')).toBe(true);
+    expect(isCloudLink('https://onedrive.live.com/x/Produksi/produksi-bulanan.xlsx')).toBe(true);
+    expect(isCloudLink('https://www.dropbox.com/s/abcdefgh/stok.xlsx')).toBe(true);
+    expect(isCloudLink('https://example.com/files/budget.xlsx')).toBe(false);
+    expect(isCloudLink('C:\\Data\\rekap.xlsx')).toBe(false);
   });
 });
 

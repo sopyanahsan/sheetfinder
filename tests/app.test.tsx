@@ -152,13 +152,13 @@ vi.mock('../src/lib/api', async (importOriginal) => {
       backend.calls.create.push(input);
       const jobName = ensureJob(String(input.job));
       const now = new Date().toISOString();
-      const isLink = input.sourceType === 'link';
+      const isLink = (input.sourceType ?? input.location_type) === 'link';
       const created: SpreadsheetItem = {
         id: backend.nextId++,
         name: String(input.name),
         job: jobName,
         sourceType: isLink ? 'link' : 'local',
-        locationPath: String(input.locationPath),
+        locationPath: String(input.locationPath ?? input.location),
         driveFileId: null,
         tags: (input.tags as string[]) ?? [],
         notes: String(input.notes ?? ''),
@@ -181,8 +181,8 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         ...prev,
         name: String(input.name),
         job: ensureJob(String(input.job)),
-        sourceType: input.sourceType as SpreadsheetItem['sourceType'],
-        locationPath: String(input.locationPath),
+        sourceType: (input.sourceType ?? input.location_type) as SpreadsheetItem['sourceType'],
+        locationPath: String(input.locationPath ?? input.location),
         tags: (input.tags as string[]) ?? [],
         notes: String(input.notes ?? ''),
         updatedAt: new Date().toISOString(),
@@ -258,7 +258,7 @@ const kpiValues = () => [...document.querySelectorAll('.kpi-value')].map((el) =>
 }));
 
 describe('App — initial load and views', () => {
-  it('loads the catalog, shows per-view KPIs, readiness and selects the top card once', async () => {
+  it('loads the catalog, shows per-view KPIs and the Jam Kerja widget, and selects the top card once', async () => {
     await renderApp();
     expect(screen.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(11);
@@ -267,11 +267,24 @@ describe('App — initial load and views', () => {
       { label: 'File Lokal', value: '7' },
       { label: 'Link Online', value: '4' },
     ]);
-    expect(screen.getByRole('img', { name: 'Kesiapan koleksi 91%' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Kesehatan lokasi: 9 sehat, 0 belum dicek, 2 file hilang' })).toBeInTheDocument();
-    expect(document.querySelectorAll('.meter-cell[data-kind="healthy"]')).toHaveLength(16);
-    expect(document.querySelectorAll('.meter-cell[data-kind="missing"]')).toHaveLength(4);
-    expect(screen.getByText('Sehat', { selector: '.ready-badge' })).toBeInTheDocument();
+
+    // The old readiness card was replaced by the automatic working-hours widget.
+    expect(screen.queryByText('Kesiapan Koleksi')).toBeNull();
+    const workCard = screen.getByRole('region', { name: 'Jam Kerja' });
+    expect(workCard).toBeInTheDocument();
+    expect(within(workCard).getByText('Jam Kerja')).toBeInTheDocument();
+    expect(workCard.querySelector('.ready-badge')?.textContent).toMatch(/^(Belum mulai|Jam kerja|Istirahat|Selesai)$/);
+    expect(screen.getByRole('img', { name: /^Jam kerja 09\.00–18\.00, istirahat 12\.00–13\.00: \d+% selesai$/ })).toBeInTheDocument();
+    expect([...workCard.querySelectorAll('.work-seg')]).toHaveLength(9);
+    expect([...workCard.querySelectorAll('.ready-mini')].map((m) => m.textContent)).toEqual([
+      '09.00Masuk', '12.00Istirahat', '18.00Pulang',
+    ]);
+
+    const nav = screen.getByRole('navigation', { name: 'Tampilan utama' });
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Semua', 'Link', 'Cloud', 'Sering Dibuka']);
+    expect(screen.queryByRole('button', { name: 'Lokal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Perlu Dicek' })).toBeNull();
+
     expect(screen.getByRole('tab', { name: 'Semua · 11' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Terverifikasi · 9' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'File Hilang · 2' })).toBeInTheDocument();
@@ -280,40 +293,30 @@ describe('App — initial load and views', () => {
     expect(screen.getByText('11 item')).toBeInTheDocument();
   });
 
-  it('switches views with per-view KPI labels and clears the selection', async () => {
+  it('switches between Semua, Link, Cloud and Sering Dibuka with per-view KPI labels', async () => {
     const user = userEvent.setup();
     await renderApp();
-    await user.click(screen.getByRole('button', { name: 'Perlu Dicek' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Perlu Dicek', level: 1 })).toBeInTheDocument());
-    expect(screen.getAllByRole('article')).toHaveLength(2);
-    expect(kpiValues()).toEqual([
-      { label: 'File Hilang', value: '2' },
-      { label: 'Pekerjaan Terdampak', value: '2' },
-      { label: 'Total Spreadsheet', value: '2' },
-    ]);
-    expect(screen.getByRole('img', { name: 'Kesiapan koleksi 70%' })).toBeInTheDocument();
-    expect(screen.getByText('Perlu perhatian', { selector: '.ready-badge' })).toBeInTheDocument();
-    // Perlu Dicek opens on the "File Hilang" notch by default (all its rows are missing).
-    expect(screen.getByRole('tab', { name: 'File Hilang · 2' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Semua · 2' })).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByRole('tab', { name: 'Terverifikasi · 0' })).toBeInTheDocument();
-    expect(document.querySelectorAll('.card.is-selected')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Perlu Dicek' })).toHaveAttribute('aria-current', 'page');
-
-    await user.click(screen.getByRole('button', { name: 'Lokal' }));
-    await waitFor(() => expect(kpiValues()[0]).toEqual({ label: 'Total Lokal', value: '7' }));
-    expect(screen.getByRole('heading', { name: 'File Lokal', level: 1 })).toBeInTheDocument();
-    expect(kpiValues()).toEqual([
-      { label: 'Total Lokal', value: '7' },
-      { label: 'Terverifikasi', value: '5' },
-      { label: 'File Hilang', value: '2' },
-    ]);
 
     await user.click(screen.getByRole('button', { name: 'Link' }));
-    await waitFor(() => expect(kpiValues()[0]).toEqual({ label: 'Total Link', value: '4' }));
-    expect(screen.getByRole('heading', { name: 'Link Online', level: 1 })).toBeInTheDocument();
-    expect(kpiValues()[1]).toEqual({ label: 'Google Sheets', value: '3' });
-    expect(kpiValues()[2]).toEqual({ label: 'Link Lainnya', value: '1' });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Link Online', level: 1 })).toBeInTheDocument());
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    expect(kpiValues()).toEqual([
+      { label: 'Total Link', value: '4' },
+      { label: 'Google Sheets', value: '3' },
+      { label: 'Link Lainnya', value: '1' },
+    ]);
+    expect(document.querySelectorAll('.card.is-selected')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Link' })).toHaveAttribute('aria-current', 'page');
+
+    await user.click(screen.getByRole('button', { name: 'Cloud' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Cloud Drive', level: 1 })).toBeInTheDocument());
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    expect(kpiValues()).toEqual([
+      { label: 'Total Cloud', value: '4' },
+      { label: 'Google Drive', value: '3' },
+      { label: 'Cloud Lainnya', value: '1' },
+    ]);
+    expect(screen.getByRole('button', { name: 'Cloud' })).toHaveAttribute('aria-current', 'page');
 
     await user.click(screen.getByRole('button', { name: 'Sering Dibuka' }));
     await waitFor(() => expect(kpiValues()[0]).toEqual({ label: 'Ditampilkan (maks 10)', value: '9' }));
@@ -331,6 +334,10 @@ describe('App — initial load and views', () => {
     }
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Semua' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeInTheDocument());
+    expect(screen.getAllByRole('article')).toHaveLength(11);
   });
 
   it('toggles Grid/List and remembers the layout in localStorage', async () => {
@@ -447,8 +454,12 @@ describe('App — entry actions and mutation flows', () => {
     });
     await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(12));
     expect(document.querySelector('.card.is-selected .card-name')?.textContent).toBe('Laporan Baru Q1');
-    await waitFor(() => expect(screen.getByRole('img', { name: '12' })).toBeInTheDocument());
-    expect(screen.getByRole('img', { name: 'Kesehatan lokasi: 10 sehat, 0 belum dicek, 2 file hilang' })).toBeInTheDocument();
+    await waitFor(() => expect(kpiValues()[0]).toEqual({ label: 'Total Spreadsheet', value: '12' }));
+    expect(kpiValues()[0]).toEqual({ label: 'Total Spreadsheet', value: '12' });
+    await waitFor(() => expect(kpiValues()[2]).toEqual({ label: 'Link Online', value: '5' }));
+    // Unknown hosts get the generic link logo automatically.
+    const selected = document.querySelector('.card.is-selected') as HTMLElement;
+    expect(within(selected).getByLabelText('Tipe Link')).toHaveAttribute('data-link-kind', 'link');
   });
 
   it('relaxes an active filter when the saved entry would otherwise be hidden', async () => {

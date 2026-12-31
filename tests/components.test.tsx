@@ -152,26 +152,45 @@ describe('EmptyState & skeleton', () => {
 
   it('renders the empty-database onboarding and the per-view empty states', () => {
     const onAdd = vi.fn();
+    const onShowAll = vi.fn();
     const { rerender } = render(<EmptyState kind="database" view="all" {...baseEmpty} onAdd={onAdd} />);
     expect(screen.getByText('Belum ada spreadsheet tercatat')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah spreadsheet pertama' }));
     expect(onAdd).toHaveBeenCalled();
 
-    const onShowAll = vi.fn();
-    const onVerify = vi.fn();
-    rerender(<EmptyState kind="view" view="attention" {...baseEmpty} onAdd={onAdd} onShowAll={onShowAll} onVerify={onVerify} />);
-    expect(screen.getByText('Semua file lokal aman')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Verifikasi lokasi' }));
-    expect(onVerify).toHaveBeenCalled();
+    rerender(<EmptyState kind="view" view="cloud" {...baseEmpty} onShowAll={onShowAll} />);
+    expect(screen.getByText('Belum ada link cloud')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lihat semua spreadsheet' }));
     expect(onShowAll).toHaveBeenCalled();
 
-    rerender(<EmptyState kind="view" view="local" {...baseEmpty} />);
-    expect(screen.getByText('Belum ada file lokal')).toBeInTheDocument();
     rerender(<EmptyState kind="view" view="link" {...baseEmpty} />);
     expect(screen.getByText('Belum ada link online')).toBeInTheDocument();
     rerender(<EmptyState kind="view" view="frequent" {...baseEmpty} />);
     expect(screen.getByText('Belum ada yang pernah dibuka')).toBeInTheDocument();
+  });
+
+  it('GridCard auto-detects the service logo for every link URL', () => {
+    const cases: Array<[string, string, string]> = [
+      ['https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gs', 'Google Sheets'],
+      ['https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view', 'gdrive', 'Google Drive'],
+      ['https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gdoc', 'Google Docs'],
+      ['https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gslides', 'Google Slides'],
+      ['https://docs.google.com/forms/d/e/1FAIpQLSf-FormId/viewform', 'gforms', 'Google Forms'],
+      ['https://onedrive.live.com/x/Produksi/produksi-bulanan.xlsx', 'onedrive', 'OneDrive'],
+      ['https://contoso.sharepoint.com/sites/hr/absensi.xlsx', 'sharepoint', 'SharePoint'],
+      ['https://www.dropbox.com/s/abcdefgh/stok.xlsx', 'dropbox', 'Dropbox'],
+      ['https://example.com/files/budget.xlsx', 'link', 'Link'],
+    ];
+    for (const [url, kind, label] of cases) {
+      const item: SpreadsheetItem = { ...byId(2), id: 300, locationPath: url, fileExt: kind === 'gs' ? 'gs' : 'link' };
+      const { container, unmount } = render(<GridCard {...entryProps(item)} />);
+      const badge = screen.getByLabelText(`Tipe ${label}`);
+      expect(badge).toHaveAttribute('data-link-kind', kind);
+      expect(badge).toHaveClass('link-badge', `is-${kind}`);
+      expect(badge.querySelector('svg')).not.toBeNull();
+      expect(container.querySelector('.card-ext .link-badge')).toBe(badge);
+      unmount();
+    }
   });
 
   it('renders the connection error state with a retry action', () => {

@@ -204,16 +204,23 @@ export function Drawer({
                 </div>
               </div>
               <p className="d-note">
-                Katalog pribadi untuk spreadsheet kerja: catat nama, pekerjaan, lokasi file lokal atau link online, tag, dan catatan; buka langsung dari satu layar.
+                Katalog pribadi untuk spreadsheet kerja: catat nama, pekerjaan, link Google Drive/Sheets, OneDrive, SharePoint, Dropbox, atau cloud publik lain, tag, dan catatan; buka langsung dari satu layar.
               </p>
 
-              <h3 className="d-section-title">RUMUS KESIAPAN KOLEKSI</h3>
+              <h3 className="d-section-title">JAM KERJA</h3>
               <div className="d-card is-soft">
                 <p className="d-note">
-                  <strong>Kesiapan = round(Σ kriteria terpenuhi ÷ (5 × jumlah entri) × 100)</strong>. Lima kriteria per entri: Nama terisi, Pekerjaan terisi, Lokasi valid (file lokal ada di disk atau URL http/https), minimal satu Tag, dan Catatan terisi.
+                  <strong>Jam kerja 09.00–18.00</strong>: 8 jam kerja efektif ditambah 1 jam istirahat (12.00–13.00), total 9 jam. Widget Jam Kerja menghitung otomatis status (Belum mulai, Jam kerja, Istirahat, Selesai), progres 8 jam kerja, dan sisa waktu.
                 </p>
                 <p className="d-note">
-                  Warna: lime ≥ 80% (Sehat), amber 50–79% (Perlu perhatian), merah &lt; 50% (Kritis). Meter 20 sel mengikuti proporsi lokasi sehat, belum dicek, dan file hilang pada data yang sedang tampil.
+                  Warna lime menandai jam kerja, amber menandai istirahat, dan abu menandai di luar jam kerja. Jadwal ini berlaku setiap hari tanpa kalender hari libur.
+                </p>
+              </div>
+
+              <h3 className="d-section-title">DETEKSI LINK OTOMATIS</h3>
+              <div className="d-card is-soft">
+                <p className="d-note">
+                  Ikon kartu dikenali otomatis dari URL: <strong>Google Sheets</strong>, <strong>Google Drive</strong>, <strong>Google Docs/Slides/Forms</strong>, <strong>OneDrive</strong>, <strong>SharePoint</strong>, <strong>Dropbox</strong>, atau ikon link umum untuk layanan lain. Tab <strong>Cloud</strong> menampilkan link dari layanan cloud tersebut.
                 </p>
               </div>
 
@@ -231,7 +238,7 @@ export function Drawer({
               <ul className="d-credits">
                 <li>Tampilan diadaptasi dari <strong>salesforce_financial_dashboard</strong> (MIT) — nuansa gelap layar penuh, aksen lime, nav pill, dan panel terang.</li>
                 <li>Widget gerak diadaptasi dari <strong>live-activity-widgets</strong> (spring, soft, hexmix, roll2) — dipicu perubahan nilai, tanpa loop.</li>
-                <li>Ikon dari <strong>Lucide</strong> (ISC). Font <strong>Plus Jakarta Sans</strong> &amp; <strong>Inter</strong> (SIL OFL) di-bundle lewat Fontsource.</li>
+                <li>Ikon dari <strong>Lucide</strong> (ISC). Font <strong>Plus Jakarta Sans</strong> &amp; <strong>Inter</strong> (SIL OFL) di-bundle lewat Fontsource. Logo layanan (Google Drive, OneDrive, Dropbox, dll.) adalah merek masing-masing pemiliknya.</li>
                 <li>Data tersimpan per workspace di Supabase Postgres; tidak ada konten fiktif — semua angka dihitung dari database.</li>
               </ul>
             </>

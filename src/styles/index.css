@@ -164,7 +164,7 @@ button:disabled {
 .nav-pill {
   position: relative;
   justify-self: center;
-  width: 430px;
+  width: 340px;
   max-width: 100%;
   height: 40px;
   padding: 4px;
@@ -928,6 +928,62 @@ button:disabled {
 .ready-info:hover {
   background: #2d3337;
   color: var(--white);
+}
+
+.ready-info.is-static {
+  cursor: default;
+}
+
+.ready-info.is-static:hover {
+  background: var(--card-hover);
+  color: var(--soft);
+}
+
+/* ---------------------------------------------------------------- work-hours widget */
+.work-card .ready-value {
+  letter-spacing: -0.4px;
+}
+
+.work-meter {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  gap: 3px;
+}
+
+.work-seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  border-radius: 2.5px;
+  background: #2a2f33;
+  overflow: hidden;
+}
+
+.work-seg > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  border-radius: 2.5px;
+  background: var(--lime);
+  transition: width 0.45s ease;
+}
+
+.work-seg.is-break > i {
+  background: var(--amber);
+}
+
+.work-mini {
+  cursor: default;
+}
+
+.work-pill {
+  cursor: default;
+  user-select: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 10px;
 }
 
 .ready-meter {
@@ -1709,6 +1765,22 @@ button:disabled {
 .ext-badge.is-long {
   font-size: 8px;
 }
+
+/* Auto-detected link sources: the badge shows the service logo on a soft brand-tinted tile. */
+.link-badge {
+  background: #eef1f5;
+  overflow: hidden;
+}
+
+.link-badge.is-gs { background: #e2f5ea; }
+.link-badge.is-gdrive { background: #eef3fb; }
+.link-badge.is-gdoc { background: #e6f0fe; }
+.link-badge.is-gslides { background: #fdf2d7; }
+.link-badge.is-gforms { background: #efe7fa; }
+.link-badge.is-onedrive { background: #e3f0fb; }
+.link-badge.is-sharepoint { background: #e1f2f1; }
+.link-badge.is-dropbox { background: #e5eeff; }
+.link-badge.is-link { background: #ede4ff; }
 
 .status-badge {
   display: inline-flex;

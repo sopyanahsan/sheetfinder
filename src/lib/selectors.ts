@@ -3,6 +3,16 @@
 import type { CriteriaStep, FilterState, LocationStatus, SortId, SpreadsheetItem, TabId, ViewId } from './types';
 import { JOB_PALETTE, STATUS } from './constants';
 import { avgLabel, jobInitials } from './format';
+import { detectLinkKind, isCloudLink } from './link';
+
+const GOOGLE_KINDS = new Set(['gs', 'gdrive', 'gdoc', 'gslides', 'gforms']);
+
+/** Provider family used by the Cloud view KPIs. */
+export function cloudFamilyOf(url: string): 'google' | 'other' | null {
+  const kind = detectLinkKind(url);
+  if (kind === 'link') return null;
+  return GOOGLE_KINDS.has(kind) ? 'google' : 'other';
+}
 
 export const CRITERIA_LABELS: Record<CriteriaStep['key'], string> = {
   name: 'Nama',
@@ -145,12 +155,10 @@ export function sortItems(items: SpreadsheetItem[], sort: SortId, view: ViewId):
 /** View dataset before search/dropdown/notch filters (PRD view definitions). */
 export function viewDataset(items: SpreadsheetItem[], view: ViewId): SpreadsheetItem[] {
   switch (view) {
-    case 'local':
-      return items.filter((it) => it.sourceType === 'local');
     case 'link':
       return items.filter((it) => it.sourceType === 'link');
-    case 'attention':
-      return items.filter((it) => it.sourceType === 'local' && it.locationStatus === 'missing');
+    case 'cloud':
+      return items.filter((it) => it.sourceType === 'link' && isCloudLink(it.locationPath));
     case 'frequent':
       return items
         .filter((it) => it.openCount > 0)
@@ -327,34 +335,30 @@ export function readinessOf(doneTotal: number, n: number): { pct: number; ringCo
   return { pct, ringColor, badge };
 }
 
-export function kpisFor(view: ViewId, list: SpreadsheetItem[], info: { healthy: number; missing: number; unchecked: number }): KpiItem[] {
+export function kpisFor(view: ViewId, list: SpreadsheetItem[], _info: { healthy: number; missing: number; unchecked: number }): KpiItem[] {
   const n = list.length;
   const count = (fn: (it: SpreadsheetItem) => boolean): number => list.reduce((a, it) => a + (fn(it) ? 1 : 0), 0);
   const openSum = list.reduce((a, it) => a + it.openCount, 0);
   switch (view) {
-    case 'local':
-      return [
-        { label: 'Total Lokal', value: n },
-        { label: 'Terverifikasi', value: info.healthy },
-        { label: 'File Hilang', value: info.missing, color: info.missing ? '#FF8A94' : undefined },
-      ];
     case 'link':
       return [
         { label: 'Total Link', value: n },
-        { label: 'Google Sheets', value: count((it) => it.sourceType === 'link' && it.fileExt === 'gs') },
-        { label: 'Link Lainnya', value: count((it) => it.sourceType === 'link' && it.fileExt !== 'gs') },
+        { label: 'Google Sheets', value: count((it) => it.sourceType === 'link' && detectLinkKind(it.locationPath) === 'gs') },
+        { label: 'Link Lainnya', value: count((it) => it.sourceType === 'link' && detectLinkKind(it.locationPath) !== 'gs') },
       ];
+    case 'cloud': {
+      const google = count((it) => it.sourceType === 'link' && cloudFamilyOf(it.locationPath) === 'google');
+      return [
+        { label: 'Total Cloud', value: n },
+        { label: 'Google Drive', value: google },
+        { label: 'Cloud Lainnya', value: n - google },
+      ];
+    }
     case 'frequent':
       return [
         { label: 'Ditampilkan (maks 10)', value: n },
         { label: 'Total Dibuka', value: openSum },
         { label: 'Rata-rata Dibuka', value: avgLabel(openSum, n) },
-      ];
-    case 'attention':
-      return [
-        { label: 'File Hilang', value: info.missing, color: info.missing ? '#FF8A94' : undefined },
-        { label: 'Pekerjaan Terdampak', value: new Set(list.map((it) => it.job)).size },
-        { label: 'Total Spreadsheet', value: n },
       ];
     case 'all':
     default:

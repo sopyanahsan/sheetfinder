@@ -6,8 +6,9 @@ Antarmuka berbahasa Indonesia dan memakai ulang bahasa visual gelap layar penuh 
 
 ## Fitur
 
-- **Layar penuh & responsif**: seluruh antarmuka mengisi viewport browser (tanpa bingkai tablet atau panggung berskala tetap). Baris KPI + Kesiapan, filter, dan panel daftar melebar mengikuti jendela; panel daftar menggulir di dalam layar, dan pada jendela sempit/pendek halaman beralih ke gulir biasa tanpa ada kontrol yang bertumpuk.
-- **Satu layar, lima view**: Semua, Lokal, Link, Sering Dibuka, Perlu Dicek — masing-masing dengan label KPI, ring kesiapan, dan tab notch sendiri.
+- **Layar penuh & responsif**: seluruh antarmuka mengisi viewport browser (tanpa bingkai tablet atau panggung berskala tetap). Baris KPI + Jam Kerja, filter, dan panel daftar melebar mengikuti jendela; panel daftar menggulir di dalam layar, dan pada jendela sempit/pendek halaman beralih ke gulir biasa tanpa ada kontrol yang bertumpuk.
+- **Satu layar, empat view**: Semua, Link, Cloud, Sering Dibuka — masing-masing dengan label KPI dan tab notch sendiri. **Link** menampilkan semua entri berupa link online; **Cloud** hanya link dari layanan cloud yang dikenali (Google Drive/Sheets/Docs/Slides/Forms, OneDrive, SharePoint, Dropbox); **Sering Dibuka** menampilkan maksimal 10 entri yang paling sering dibuka.
+- **Deteksi link otomatis**: ikon kartu/baris dikenali dari URL tanpa konfigurasi — logo Google Sheets, Google Drive, Google Docs, Google Slides, Google Forms, OneDrive, SharePoint, Dropbox, atau ikon link umum; entri file lokal lama tetap memakai badge ekstensi (`XLSX`, `CSV`, …).
 - **Grid / List**: panel daftar penuh dengan toggle tampilan (pilihan disimpan di `localStorage`). Setiap kartu/baris menampilkan badge tipe, nama, pekerjaan, status lokasi, lokasi ringkas, tag, 5 pip kelengkapan (`n/5`), terakhir dibuka / jumlah dibuka, dan tombol aksi. Di mode Grid kartu selebar 282px tersusun rapi dan baris terakhir yang tidak penuh selalu rata tengah, jadi tidak ada "slot kosong" yang membuat tampilan timpang.
 - **Pencarian & filter**: cari nama/pekerjaan/tag/path, dropdown pekerjaan/status/tag berdesain SheetFinder (bukan popup bawaan browser) dengan navigasi keyboard penuh dan tombol kelola di samping filter pekerjaan, tab notch Semua / Terverifikasi / File Hilang, empat urutan (Terakhir dibuka, Nama A–Z, Pekerjaan A–Z, Terbaru ditambahkan), plus reset filter.
 - **Kelola pekerjaan / proyek**: tombol roda gigi di samping dropdown pekerjaan membuka dialog **Kelola Pekerjaan** — tambah pekerjaan baru, ganti nama inline (Enter simpan, Esc batal), dan hapus. Pekerjaan yang masih dipakai spreadsheet wajib dipindahkan dulu ke pekerjaan tujuan sebelum dihapus; spreadsheet-nya tidak ikut terhapus. Nama unik tanpa membedakan huruf besar/kecil, dan perubahan langsung berlaku di filter, formulir, KPI, serta saran isian pekerjaan.
@@ -15,8 +16,8 @@ Antarmuka berbahasa Indonesia dan memakai ulang bahasa visual gelap layar penuh 
 - **Konfirmasi di dalam UI** (tanpa dialog bawaan browser): hapus entri, hapus pekerjaan (termasuk pilihan "Pindahkan ke" bila masih dipakai), reset workspace, impor backup, dan menutup formulir tambah/edit yang masih punya perubahan belum disimpan ("Tutup formulir?" dengan pilihan "Kembali mengedit" / "Buang perubahan").
 - **Workspace tanpa akun**: kunjungan pertama memanggil `POST /api/workspace/init` dan menyimpan UUID workspace di `localStorage` (`sheetfinder.workspace.v1`); setiap panggilan API membawa header `X-Workspace-Id`. Tombol **Salin Link Workspace** menyalin `/?w=<uuid>` untuk membuka workspace yang sama di browser/perangkat lain (toast "Workspace dari link diterapkan" saat link dibuka). Tombol **Reset workspace** di kanan atas (dengan `role="alertdialog"`) melupakan workspace ini di browser lalu membuat workspace baru yang kosong — data workspace lama tidak dihapus dan tetap bisa dibuka lewat link lamanya.
 - **Validasi link Google Drive / OneDrive**: URL Google Sheets/Docs/Slides/Drive harus memuat id file yang dikenali (selain form/folder), dan tautan OneDrive/SharePoint harus punya path atau parameter — selain itu formulir menampilkan pesan khusus (mis. "Link Google Drive tidak dikenali…"), bukan sekadar "URL tidak valid".
-- **Verifikasi lokasi**: tombol "Cek lokasi" memeriksa ulang semua file lokal di disk dan memperbarui statusnya.
-- **Kesiapan Koleksi**: `round(Σ kriteria terpenuhi / (5 × N) × 100)` dengan lima kriteria — Nama, Pekerjaan, Lokasi valid (file lokal ada, atau link `http(s)` valid), minimal satu Tag, Catatan tidak kosong. Ambang: lime ≥ 80 (Sehat), amber 50–79 (Perlu perhatian), merah < 50 (Kritis), abu "Belum ada data" bila kosong. Meter 20 sel memproporsikan status lokasi pada dataset terfilter.
+- **Jam Kerja**: widget pengganti Kesiapan Koleksi yang berjalan otomatis setiap detik mengikuti jam perangkat — jadwal 09.00–18.00 (8 jam kerja efektif + istirahat 12.00–13.00, total 9 jam). Menampilkan jam live, status (`Belum mulai`, `Jam kerja`, `Istirahat`, `Selesai`), ring progres 8 jam kerja, meter 9 sel per jam (sel istirahat amber), jadwal Masuk/Istirahat/Pulang, dan sisa waktu kerja (atau lembur setelah 18.00). Jadwal berlaku setiap hari tanpa kalender hari libur.
+- **Verifikasi lokasi**: tombol verifikasi di bar (dan di drawer Data & Backup) memeriksa ulang file lokal lama di disk dan memperbarui statusnya.
 - **Data & backup**: ekspor CSV dataset terfilter, ekspor JSON seluruh koleksi, impor JSON mode merge (tidak pernah menimpa atau menghapus).
 - **Widget gerak** (OdometerNumber, ProgressRing, SegmentedMeter, CompletenessPips, pill nav) hanya dipicu perubahan nilai — tanpa loop; `prefers-reduced-motion` langsung menampilkan nilai akhir.
 - **Formulir Tambah/Edit**: hanya menerima **link online** (Google Drive/Sheets, OneDrive/SharePoint, Dropbox, atau cloud lain yang di-share publik); opsi file lokal dihapus dari formulir karena path lokal tidak bisa dibuka dari aplikasi web. Entri lokal lama (mis. dari backup) tetap ditampilkan tetapi wajib diganti dengan link publik sebelum bisa disimpan. Bidang "Pekerjaan / proyek" punya daftar saran kustom (bukan `<datalist>` bawaan) yang terbuka lewat klik, tombol chevron, atau panah; mengetik sebagian menyaring saran, sedangkan nama yang sudah persis ada atau nama baru menutup daftar agar tidak menutupi bidang link. `Enter` memilih saran tersorot saat daftar terbuka, dan `Esc` pertama hanya menutup daftar saran (modal tetap terbuka).
@@ -121,7 +122,7 @@ Seed juga membuat 5 file `.xlsx` contoh untuk entri lokal berstatus `ok` (agar "
 - `C:\Users\lenovo\Documents\Kerja\HR\absensi-karyawan-desember.xlsx`
 - `C:\Users\lenovo\Documents\Kerja\Gudang\stok-opname-oktober.xlsx`
 
-Dua entri sengaja dibuat **tidak ada** di disk (status `missing`) sehingga view Perlu Dicek menampilkan 2 file hilang:
+Dua entri sengaja dibuat **tidak ada** di disk (status `missing`); keduanya tetap terlihat di view Semua dan tab notch "File Hilang":
 
 - `C:\Users\lenovo\Documents\Kerja\HR\rekap-lembur-november.xlsx`
 - `D:\Arsip\Stok\stok-gudang-2025.xlsx`
@@ -142,11 +143,11 @@ Dua entri sengaja dibuat **tidak ada** di disk (status `missing`) sehingga view 
 | 10 | Rekap Lembur November | Administrasi HR | lokal XLSX | missing | 0× |
 | 11 | Stok Gudang 2025 | Manajemen Stok | lokal XLSX | missing | 0× |
 
-Angka yang dihasilkan fixture: Semua 11/7/4 · kesiapan 91% · tab 11/9/2; Lokal 7/5/2 · 89%; Link 4/3/1 · 95%; Sering Dibuka 9 entri / 26 buka / 2,9× · 96%; Perlu Dicek 2 file hilang / 2 pekerjaan terdampak · 70% (amber).
+Angka yang dihasilkan fixture: Semua 11/7/4 · tab 11/9/2; Link 4/3/1; Cloud 4/3/1; Sering Dibuka 9 entri / 26 buka / 2,9×.
 
 ## Aturan tampilan & perhitungan
 
-- **Tab notch** dihitung dari dataset setelah view + pencarian + dropdown, sebelum filter notch itu sendiri. `Semua` = jumlah dataset; `Terverifikasi` = status `ok` atau `link`; `File Hilang` = status `missing`. View Perlu Dicek terbuka pada tab "File Hilang".
+- **Tab notch** dihitung dari dataset setelah view + pencarian + dropdown, sebelum filter notch itu sendiri. `Semua` = jumlah dataset; `Terverifikasi` = status `ok` atau `link`; `File Hilang` = status `missing`. Semua view terbuka pada tab "Semua".
 - **Badge filter aktif** hanya menghitung pencarian + dropdown pekerjaan/status/tag (bukan view, sort, atau tab notch).
 - **Urutan bawaan**: Terakhir dibuka (terbaru dulu; yang belum pernah dibuka di bawah; lalu nama A–Z). **Sering Dibuka** terkunci pada `open_count` menurun lalu terakhir dibuka, maksimal 10 entri.
 - **Label KPI per view**:
@@ -154,10 +155,9 @@ Angka yang dihasilkan fixture: Semua 11/7/4 · kesiapan 91% · tab 11/9/2; Lokal
 | View | KPI 1 | KPI 2 | KPI 3 |
 | --- | --- | --- | --- |
 | Semua | Total Spreadsheet | File Lokal | Link Online |
-| Lokal | Total Lokal | Terverifikasi | File Hilang |
 | Link | Total Link | Google Sheets | Link Lainnya |
+| Cloud | Total Cloud | Google Drive | Cloud Lainnya |
 | Sering Dibuka | Ditampilkan (maks 10) | Total Dibuka | Rata-rata Dibuka |
-| Perlu Dicek | File Hilang | Pekerjaan Terdampak | Total Spreadsheet |
 
 - **Label status**: `Terverifikasi` (ok), `Link` (link), `File hilang` (missing), `Belum dicek` (unchecked, mis. hasil impor yang belum diverifikasi).
 - **Lokasi ringkas** hanya untuk tampilan; nilai penuh yang disimpan, disalin tombol Salin, dan diekspor.
@@ -240,14 +240,14 @@ npm test            # API (node:test) + unit/komponen (Vitest + Testing Library,
 npm run test:e2e    # Playwright terhadap Express + Postgres sungguhan (PGlite + migrasi asli)
 ```
 
-- `npm test` menjalankan `tests/api.test.js` (23 tes: kontrak API spreadsheet & pekerjaan, header/isolasi workspace, validasi, duplikat, file hilang, open/reveal, verifikasi + batas waktu, ekspor/impor, 503 tanpa Supabase, error) lalu Vitest (139 tes di 6 berkas: selector, widget, helper, workspace/API client/aturan link Drive–OneDrive, komponen termasuk dropdown filter kustom, saran pekerjaan di formulir, dialog kelola pekerjaan, integrasi App termasuk alur workspace tanpa akun).
+- `npm test` menjalankan `tests/api.test.js` (23 tes: kontrak API spreadsheet & pekerjaan, header/isolasi workspace, validasi, duplikat, file hilang, open/reveal, verifikasi + batas waktu, ekspor/impor, 503 tanpa Supabase, error) lalu Vitest (150 tes di 8 berkas: selector, widget, work hours, helper, workspace/API client/aturan link Drive–OneDrive + deteksi jenis link, komponen termasuk ikon link otomatis & dropdown filter kustom, saran pekerjaan di formulir, dialog kelola pekerjaan, integrasi App termasuk alur workspace tanpa akun).
 - Tes API dan e2e memakai PGlite (Postgres in-process) di balik host kecil kompatibel PostgREST; aplikasi tetap memanggil `@supabase/supabase-js` seperti ke Supabase asli, dan migrasi `supabase/migrations/001_sheetfinder.sql` benar-benar dijalankan. Verifikasi dengan project Supabase sungguhan memerlukan `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` di `.env`.
-- `npm run test:e2e` menjalankan 17 skenario browser nyata (render awal, lima view, toggle Grid/List, pencarian/filter/tab/empty state, dropdown kustom, tambah–duplikat–konfirmasi tutup formulir–edit–hapus, Perbaiki, salin, Cek lokasi, drawer, ekspor/impor JSON, buka link, kelola pekerjaan, pintasan keyboard, workspace tanpa akun: init kunjungan pertama + Salin Link Workspace + `?w=` + reset via alertdialog, validasi link Google Drive/OneDrive). `scripts/e2e-server.mjs` menyiapkan database PGlite sekali pakai di `tests/.tmp-e2e/pglite/` berisi 11 entri pada workspace `11111111-1111-4111-8111-111111111111`, membangun ulang `dist/` bila lebih lama dari sumber, lalu melayani di `http://127.0.0.1:3210`. Tidak ada file lokal yang benar-benar diluncurkan (pengujian "Buka" memakai entri link).
+- `npm run test:e2e` menjalankan 18 skenario browser nyata (render awal + widget Jam Kerja + ikon link otomatis, empat view Semua/Link/Cloud/Sering Dibuka, deteksi link umum vs Cloud, toggle Grid/List, pencarian/filter/tab/empty state, dropdown kustom, tambah–duplikat–konfirmasi tutup formulir–edit–hapus, Perbaiki, salin, verifikasi lokasi, drawer, ekspor/impor JSON, buka link, kelola pekerjaan, pintasan keyboard, workspace tanpa akun: init kunjungan pertama + Salin Link Workspace + `?w=` + reset via alertdialog, validasi link Google Drive/OneDrive). `scripts/e2e-server.mjs` menyiapkan database PGlite sekali pakai di `tests/.tmp-e2e/pglite/` berisi 11 entri pada workspace `11111111-1111-4111-8111-111111111111`, membangun ulang `dist/` bila lebih lama dari sumber, lalu melayani di `http://127.0.0.1:3210`. Tidak ada file lokal yang benar-benar diluncurkan (pengujian "Buka" memakai entri link).
 - Bila browser Playwright belum terpasang: `npx playwright install chromium`.
 
 ## Keputusan yang perlu diketahui
 
-1. **Seed 11 entri**, bukan 10, agar view Perlu Dicek menampilkan kesiapan 70% (amber) dan kedua jenis file hilang terlihat.
+1. **Seed 11 entri** (termasuk 7 file lokal lama dan 2 file hilang) agar tab notch dan data legacy tetap teruji; formulir Tambah/Edit kini hanya menerima link publik sehingga entri baru di produksi selalu berupa link.
 2. **"Terverifikasi"** di tab notch mencakup entri link (`link`), sesuai desain.
 3. **Rata-rata Dibuka** = total `open_count` ÷ jumlah entri yang ditampilkan pada Sering Dibuka (bukan ÷ seluruh koleksi).
 4. **Kartu detail lama dihapus**; Catatan dan tanggal Dibuat/Diperbarui hanya tampil di modal Edit. Kartu/baris menampilkan ringkasan lengkap tanpa panel detail.
