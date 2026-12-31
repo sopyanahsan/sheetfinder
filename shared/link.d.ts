@@ -2,7 +2,11 @@
 // without TypeScript support).
 
 export type SourceType = 'local' | 'link';
-export type LinkKind = 'gs' | 'gdrive' | 'gdoc' | 'gslides' | 'gforms' | 'onedrive' | 'sharepoint' | 'dropbox' | 'link';
+export type LinkKind =
+  | 'gs' | 'gdrive' | 'gdoc' | 'gslides' | 'gforms'
+  | 'cognitoforms' | 'msforms' | 'jotform' | 'typeform'
+  | 'airtable' | 'notion' | 'miro' | 'canva'
+  | 'onedrive' | 'sharepoint' | 'dropbox' | 'link';
 
 export function isValidHttpUrl(value: unknown): boolean;
 export function extractDriveFileId(url: unknown): string | null;

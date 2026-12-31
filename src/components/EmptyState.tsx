@@ -88,7 +88,7 @@ export function EmptyState({ kind, view, onReset, onAdd, onShowAll, onRetry }: E
         icon: <Link2 size={28} strokeWidth={1.7} aria-hidden="true" />,
         tone: 'neutral',
         title: 'Belum ada link cloud',
-        desc: 'Tambahkan link Google Drive/Sheets, OneDrive, SharePoint, atau Dropbox untuk melihatnya di sini.',
+        desc: 'Tambahkan link file/folder Google Drive, OneDrive, SharePoint, atau Dropbox untuk melihatnya di sini. Link spreadsheet/form tetap ada di tab Link.',
         actions: (
           <>
             {addBtn(true)}

@@ -310,10 +310,13 @@ describe('App — initial load and views', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cloud' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Cloud Drive', level: 1 })).toBeInTheDocument());
-    expect(screen.getAllByRole('article')).toHaveLength(4);
+    // Only cloud storage links: fixture has a single OneDrive link; Google Sheets links are excluded.
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(document.querySelector('.card .card-name')?.textContent).toBe('Produksi Bulanan');
+    expect(screen.getByLabelText('Tipe OneDrive')).toBeInTheDocument();
     expect(kpiValues()).toEqual([
-      { label: 'Total Cloud', value: '4' },
-      { label: 'Google Drive', value: '3' },
+      { label: 'Total Cloud', value: '1' },
+      { label: 'Google Drive', value: '0' },
       { label: 'Cloud Lainnya', value: '1' },
     ]);
     expect(screen.getByRole('button', { name: 'Cloud' })).toHaveAttribute('aria-current', 'page');

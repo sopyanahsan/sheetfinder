@@ -7,8 +7,8 @@ Antarmuka berbahasa Indonesia dan memakai ulang bahasa visual gelap layar penuh 
 ## Fitur
 
 - **Layar penuh & responsif**: seluruh antarmuka mengisi viewport browser (tanpa bingkai tablet atau panggung berskala tetap). Baris KPI + Jam Kerja, filter, dan panel daftar melebar mengikuti jendela; panel daftar menggulir di dalam layar, dan pada jendela sempit/pendek halaman beralih ke gulir biasa tanpa ada kontrol yang bertumpuk.
-- **Satu layar, empat view**: Semua, Link, Cloud, Sering Dibuka — masing-masing dengan label KPI dan tab notch sendiri. **Link** menampilkan semua entri berupa link online; **Cloud** hanya link dari layanan cloud yang dikenali (Google Drive/Sheets/Docs/Slides/Forms, OneDrive, SharePoint, Dropbox); **Sering Dibuka** menampilkan maksimal 10 entri yang paling sering dibuka.
-- **Deteksi link otomatis**: ikon kartu/baris dikenali dari URL tanpa konfigurasi — logo Google Sheets, Google Drive, Google Docs, Google Slides, Google Forms, OneDrive, SharePoint, Dropbox, atau ikon link umum; entri file lokal lama tetap memakai badge ekstensi (`XLSX`, `CSV`, …).
+- **Satu layar, empat view**: Semua, Link, Cloud, Sering Dibuka — masing-masing dengan label KPI dan tab notch sendiri. **Link** menampilkan semua entri berupa link online; **Cloud** khusus link penyimpanan cloud: file/folder Google Drive (`drive.google.com` / `docs.google.com/drive`), OneDrive, SharePoint, dan Dropbox (link Google Sheets/Docs/Slides/Forms, form builder, dan tautan lain tetap di Semua dan Link); **Sering Dibuka** menampilkan maksimal 10 entri yang paling sering dibuka.
+- **Deteksi link otomatis**: ikon kartu/baris dikenali dari URL tanpa konfigurasi — logo Google Sheets, Google Drive, Google Docs, Google Slides, Google Forms (termasuk `forms.gle`), Cognito Forms, Microsoft Forms, Jotform, Typeform, OneDrive, SharePoint, Dropbox, Airtable, Notion, Miro, Canva, atau ikon link umum; entri file lokal lama tetap memakai badge ekstensi (`XLSX`, `CSV`, …).
 - **Grid / List**: panel daftar penuh dengan toggle tampilan (pilihan disimpan di `localStorage`). Setiap kartu/baris menampilkan badge tipe, nama, pekerjaan, status lokasi, lokasi ringkas, tag, 5 pip kelengkapan (`n/5`), terakhir dibuka / jumlah dibuka, dan tombol aksi. Di mode Grid kartu selebar 282px tersusun rapi dan baris terakhir yang tidak penuh selalu rata tengah, jadi tidak ada "slot kosong" yang membuat tampilan timpang.
 - **Pencarian & filter**: cari nama/pekerjaan/tag/path, dropdown pekerjaan/status/tag berdesain SheetFinder (bukan popup bawaan browser) dengan navigasi keyboard penuh dan tombol kelola di samping filter pekerjaan, tab notch Semua / Terverifikasi / File Hilang, empat urutan (Terakhir dibuka, Nama A–Z, Pekerjaan A–Z, Terbaru ditambahkan), plus reset filter.
 - **Kelola pekerjaan / proyek**: tombol roda gigi di samping dropdown pekerjaan membuka dialog **Kelola Pekerjaan** — tambah pekerjaan baru, ganti nama inline (Enter simpan, Esc batal), dan hapus. Pekerjaan yang masih dipakai spreadsheet wajib dipindahkan dulu ke pekerjaan tujuan sebelum dihapus; spreadsheet-nya tidak ikut terhapus. Nama unik tanpa membedakan huruf besar/kecil, dan perubahan langsung berlaku di filter, formulir, KPI, serta saran isian pekerjaan.
@@ -143,7 +143,7 @@ Dua entri sengaja dibuat **tidak ada** di disk (status `missing`); keduanya teta
 | 10 | Rekap Lembur November | Administrasi HR | lokal XLSX | missing | 0× |
 | 11 | Stok Gudang 2025 | Manajemen Stok | lokal XLSX | missing | 0× |
 
-Angka yang dihasilkan fixture: Semua 11/7/4 · tab 11/9/2; Link 4/3/1; Cloud 4/3/1; Sering Dibuka 9 entri / 26 buka / 2,9×.
+Angka yang dihasilkan fixture: Semua 11/7/4 · tab 11/9/2; Link 4/3/1; Cloud 1/0/1 (hanya entri OneDrive); Sering Dibuka 9 entri / 26 buka / 2,9×.
 
 ## Aturan tampilan & perhitungan
 

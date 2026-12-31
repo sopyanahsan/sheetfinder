@@ -1777,6 +1777,14 @@ button:disabled {
 .link-badge.is-gdoc { background: #e6f0fe; }
 .link-badge.is-gslides { background: #fdf2d7; }
 .link-badge.is-gforms { background: #efe7fa; }
+.link-badge.is-cognitoforms { background: #fcebe5; }
+.link-badge.is-msforms { background: #e8e9fb; }
+.link-badge.is-jotform { background: #fff0e3; }
+.link-badge.is-typeform { background: #efefef; }
+.link-badge.is-airtable { background: #fff5dc; }
+.link-badge.is-notion { background: #f1f1ef; }
+.link-badge.is-miro { background: #fff8db; }
+.link-badge.is-canva { background: #f1ebff; }
 .link-badge.is-onedrive { background: #e3f0fb; }
 .link-badge.is-sharepoint { background: #e1f2f1; }
 .link-badge.is-dropbox { background: #e5eeff; }

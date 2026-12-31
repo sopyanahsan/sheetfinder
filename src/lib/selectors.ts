@@ -5,13 +5,12 @@ import { JOB_PALETTE, STATUS } from './constants';
 import { avgLabel, jobInitials } from './format';
 import { detectLinkKind, isCloudLink } from './link';
 
-const GOOGLE_KINDS = new Set(['gs', 'gdrive', 'gdoc', 'gslides', 'gforms']);
-
-/** Provider family used by the Cloud view KPIs. */
+/** Cloud-storage families used by the Cloud view KPIs (only storage kinds reach this view). */
 export function cloudFamilyOf(url: string): 'google' | 'other' | null {
   const kind = detectLinkKind(url);
-  if (kind === 'link') return null;
-  return GOOGLE_KINDS.has(kind) ? 'google' : 'other';
+  if (kind === 'gdrive') return 'google';
+  if (kind === 'onedrive' || kind === 'sharepoint' || kind === 'dropbox') return 'other';
+  return null;
 }
 
 export const CRITERIA_LABELS: Record<CriteriaStep['key'], string> = {

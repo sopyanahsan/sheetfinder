@@ -234,6 +234,15 @@ describe('Google Drive / OneDrive link rules', () => {
       ['https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gdoc', 'Google Docs'],
       ['https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit', 'gslides', 'Google Slides'],
       ['https://docs.google.com/forms/d/e/1FAIpQLSf-FormId1234567890/viewform', 'gforms', 'Google Forms'],
+      ['https://forms.gle/AbCdEf123456', 'gforms', 'Google Forms'],
+      ['https://www.cognitoforms.com/MyOrg/MyForm', 'cognitoforms', 'Cognito Forms'],
+      ['https://forms.office.com/Pages/ResponsePage.aspx?id=abc', 'msforms', 'Microsoft Forms'],
+      ['https://form.jotform.com/240000000000000', 'jotform', 'Jotform'],
+      ['https://myform.typeform.com/to/abc123', 'typeform', 'Typeform'],
+      ['https://airtable.com/appAbc/shrXyz', 'airtable', 'Airtable'],
+      ['https://www.notion.so/My-Page-1234', 'notion', 'Notion'],
+      ['https://miro.com/app/board/uXjV-abc/', 'miro', 'Miro'],
+      ['https://www.canva.com/design/DAF123/view', 'canva', 'Canva'],
       ['https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view', 'gdrive', 'Google Drive'],
       ['https://docs.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345', 'gdrive', 'Google Drive'],
       ['https://onedrive.live.com/x/Produksi/produksi-bulanan.xlsx', 'onedrive', 'OneDrive'],
@@ -250,9 +259,20 @@ describe('Google Drive / OneDrive link rules', () => {
     expect(detectLinkKind('bukan url')).toBe('link');
     expect(detectLinkKind(null)).toBe('link');
 
-    expect(isCloudLink('https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit')).toBe(true);
+    // Cloud tab = storage links only (Drive files/folders, OneDrive, SharePoint, Dropbox).
+    expect(isCloudLink('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view')).toBe(true);
+    expect(isCloudLink('https://docs.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345')).toBe(true);
     expect(isCloudLink('https://onedrive.live.com/x/Produksi/produksi-bulanan.xlsx')).toBe(true);
+    expect(isCloudLink('https://contoso.sharepoint.com/sites/hr/absensi.xlsx')).toBe(true);
     expect(isCloudLink('https://www.dropbox.com/s/abcdefgh/stok.xlsx')).toBe(true);
+    // Spreadsheets, Docs/Slides/Forms, form builders and other links are NOT cloud storage links.
+    expect(isCloudLink('https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit')).toBe(false);
+    expect(isCloudLink('https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit')).toBe(false);
+    expect(isCloudLink('https://docs.google.com/forms/d/e/1FAIpQLSf-FormId/viewform')).toBe(false);
+    expect(isCloudLink('https://forms.gle/AbCdEf123456')).toBe(false);
+    expect(isCloudLink('https://www.cognitoforms.com/MyOrg/MyForm')).toBe(false);
+    expect(isCloudLink('https://form.jotform.com/240000000000000')).toBe(false);
+    expect(isCloudLink('https://airtable.com/appAbc/shrXyz')).toBe(false);
     expect(isCloudLink('https://example.com/files/budget.xlsx')).toBe(false);
     expect(isCloudLink('C:\\Data\\rekap.xlsx')).toBe(false);
   });

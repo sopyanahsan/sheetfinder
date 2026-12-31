@@ -220,7 +220,7 @@ export function Drawer({
               <h3 className="d-section-title">DETEKSI LINK OTOMATIS</h3>
               <div className="d-card is-soft">
                 <p className="d-note">
-                  Ikon kartu dikenali otomatis dari URL: <strong>Google Sheets</strong>, <strong>Google Drive</strong>, <strong>Google Docs/Slides/Forms</strong>, <strong>OneDrive</strong>, <strong>SharePoint</strong>, <strong>Dropbox</strong>, atau ikon link umum untuk layanan lain. Tab <strong>Cloud</strong> menampilkan link dari layanan cloud tersebut.
+                  Ikon kartu dikenali otomatis dari URL yang ditempel: <strong>Google Sheets</strong>, <strong>Google Drive</strong>, <strong>Google Docs/Slides/Forms</strong>, <strong>Cognito Forms</strong>, <strong>Microsoft Forms</strong>, <strong>Jotform</strong>, <strong>Typeform</strong>, <strong>OneDrive</strong>, <strong>SharePoint</strong>, <strong>Dropbox</strong>, <strong>Airtable</strong>, <strong>Notion</strong>, <strong>Miro</strong>, <strong>Canva</strong>, atau ikon link umum untuk layanan lain. Tab <strong>Cloud</strong> khusus link penyimpanan cloud: Google Drive (file/folder Drive), OneDrive, SharePoint, dan Dropbox; link spreadsheet/Docs/Slides/Forms tetap tampil di tab Semua dan Link.
                 </p>
               </div>
 

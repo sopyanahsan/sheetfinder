@@ -166,6 +166,18 @@ export function detectLinkKind(url) {
   }
   if (host === 'sheets.google.com') return 'gs';
   if (host === 'drive.google.com') return 'gdrive';
+  if (host === 'forms.gle') return 'gforms';
+  if (host === 'cognitoforms.com' || host.endsWith('.cognitoforms.com')) return 'cognitoforms';
+  if (host === 'forms.office.com' || host === 'forms.microsoft.com' || host === 'forms.cloud.microsoft') return 'msforms';
+  if (host === 'jotform.com' || host.endsWith('.jotform.com')) return 'jotform';
+  if (host === 'typeform.com' || host.endsWith('.typeform.com')) return 'typeform';
+  if (host === 'airtable.com' || host.endsWith('.airtable.com')) return 'airtable';
+  if (
+    host === 'notion.so' || host.endsWith('.notion.so')
+    || host === 'notion.site' || host.endsWith('.notion.site')
+  ) return 'notion';
+  if (host === 'miro.com' || host.endsWith('.miro.com')) return 'miro';
+  if (host === 'canva.com' || host.endsWith('.canva.com') || host === 'canva.link') return 'canva';
   if (
     host === '1drv.ms' || host.endsWith('.1drv.ms')
     || host === 'onedrive.live.com' || host.endsWith('.onedrive.live.com')
@@ -176,6 +188,9 @@ export function detectLinkKind(url) {
   return 'link';
 }
 
+/** Kinds that count as cloud storage links (tab Cloud): Drive files/folders, OneDrive, SharePoint, Dropbox. */
+const CLOUD_LINK_KINDS = new Set(['gdrive', 'onedrive', 'sharepoint', 'dropbox']);
+
 /** @type {Record<import('./link.d.ts').LinkKind, string>} */
 export const LINK_KIND_LABELS = {
   gs: 'Google Sheets',
@@ -183,6 +198,14 @@ export const LINK_KIND_LABELS = {
   gdoc: 'Google Docs',
   gslides: 'Google Slides',
   gforms: 'Google Forms',
+  cognitoforms: 'Cognito Forms',
+  msforms: 'Microsoft Forms',
+  jotform: 'Jotform',
+  typeform: 'Typeform',
+  airtable: 'Airtable',
+  notion: 'Notion',
+  miro: 'Miro',
+  canva: 'Canva',
   onedrive: 'OneDrive',
   sharepoint: 'SharePoint',
   dropbox: 'Dropbox',
@@ -199,12 +222,13 @@ export function linkKindLabel(kind) {
 }
 
 /**
- * True when the URL points to a recognized cloud storage / docs service (Google Workspace,
- * OneDrive, SharePoint, Dropbox). Generic http(s) links and local files are not cloud links.
+ * True when the URL points to a cloud storage file/folder (Google Drive, OneDrive, SharePoint,
+ * Dropbox) — the tab "Cloud". Google Sheets/Docs/Slides/Forms, other form builders and generic
+ * links are not cloud storage links (they still appear in Semua and Link).
  * @param {unknown} url
  */
 export function isCloudLink(url) {
-  return detectLinkKind(url) !== 'link';
+  return CLOUD_LINK_KINDS.has(detectLinkKind(url));
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

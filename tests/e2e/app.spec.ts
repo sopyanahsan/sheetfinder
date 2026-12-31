@@ -154,12 +154,13 @@ test.describe('SheetFinder', () => {
 
     await nav.getByRole('button', { name: 'Cloud', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Cloud Drive', level: 1 })).toBeVisible();
-    await expect(page.locator('.card')).toHaveCount(4);
-    await expect(kpiValue(page, 'Total Cloud')).toHaveAttribute('aria-label', '4');
-    await expect(kpiValue(page, 'Google Drive')).toHaveAttribute('aria-label', '3');
+    // Cloud = cloud storage links only: the fixture's single OneDrive link; Google Sheets links stay out.
+    await expect(page.locator('.card')).toHaveCount(1);
+    await expect(page.locator('.card-name')).toHaveText('Produksi Bulanan');
+    await expect(page.locator('.card .link-badge')).toHaveAttribute('data-link-kind', 'onedrive');
+    await expect(kpiValue(page, 'Total Cloud')).toHaveAttribute('aria-label', '1');
+    await expect(kpiValue(page, 'Google Drive')).toHaveAttribute('aria-label', '0');
     await expect(kpiValue(page, 'Cloud Lainnya')).toHaveAttribute('aria-label', '1');
-    await expect(page.locator('.card .link-badge[data-link-kind="gs"]')).toHaveCount(3);
-    await expect(page.locator('.card .link-badge[data-link-kind="onedrive"]')).toHaveCount(1);
 
     await nav.getByRole('button', { name: 'Sering Dibuka' }).click();
     await expect(page.locator('.card')).toHaveCount(9);
@@ -187,21 +188,50 @@ test.describe('SheetFinder', () => {
       },
     });
     expect(created.status()).toBe(201);
+    const form = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Form Cognito', job: 'Anggaran 2027', sourceType: 'link',
+        locationPath: 'https://www.cognitoforms.com/MyOrg/MyForm', tags: [], notes: '',
+      },
+    });
+    expect(form.status()).toBe(201);
+    const drive = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Drive File', job: 'Anggaran 2027', sourceType: 'link',
+        locationPath: 'https://drive.google.com/file/d/1E2eDriveFileId2027AbCdEfGhIjKlMn/view', tags: [], notes: '',
+      },
+    });
+    expect(drive.status()).toBe(201);
 
     await gotoSeeded(page);
-    await waitForReady(page, 12);
+    await waitForReady(page, 14);
     const general = page.locator('.card', { hasText: 'E2E Link Umum' });
     await expect(general.locator('.link-badge')).toHaveAttribute('data-link-kind', 'link');
     await expect(general.getByLabel('Tipe Link')).toBeVisible();
+    const formCard = page.locator('.card', { hasText: 'E2E Form Cognito' });
+    await expect(formCard.locator('.link-badge')).toHaveAttribute('data-link-kind', 'cognitoforms');
+    await expect(formCard.getByLabel('Tipe Cognito Forms')).toBeVisible();
+    const driveCard = page.locator('.card', { hasText: 'E2E Drive File' });
+    await expect(driveCard.locator('.link-badge')).toHaveAttribute('data-link-kind', 'gdrive');
+    await expect(driveCard.getByLabel('Tipe Google Drive')).toBeVisible();
 
     const nav = page.getByRole('navigation', { name: 'Tampilan utama' });
     await nav.getByRole('button', { name: 'Link', exact: true }).click();
-    await expect(page.locator('.card')).toHaveCount(5);
-    await expect(kpiValue(page, 'Link Lainnya')).toHaveAttribute('aria-label', '2');
+    await expect(page.locator('.card')).toHaveCount(7);
+    await expect(kpiValue(page, 'Link Lainnya')).toHaveAttribute('aria-label', '4');
 
+    // Cloud only gets the Drive file (plus the seeded OneDrive link): no Sheets, generic or forms.
     await nav.getByRole('button', { name: 'Cloud', exact: true }).click();
-    await expect(page.locator('.card')).toHaveCount(4);
+    await expect(page.locator('.card')).toHaveCount(2);
+    await expect(page.locator('.card', { hasText: 'E2E Drive File' })).toBeVisible();
     await expect(page.locator('.card', { hasText: 'E2E Link Umum' })).toHaveCount(0);
+    await expect(page.locator('.card', { hasText: 'E2E Form Cognito' })).toHaveCount(0);
+    await expect(page.locator('.card .link-badge[data-link-kind="gs"]')).toHaveCount(0);
+    await expect(kpiValue(page, 'Total Cloud')).toHaveAttribute('aria-label', '2');
+    await expect(kpiValue(page, 'Google Drive')).toHaveAttribute('aria-label', '1');
+    await expect(kpiValue(page, 'Cloud Lainnya')).toHaveAttribute('aria-label', '1');
   });
 
   test('toggle Grid/List tersimpan setelah reload', async ({ page }) => {

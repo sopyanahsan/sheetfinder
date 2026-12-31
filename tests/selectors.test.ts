@@ -82,15 +82,16 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     ]);
   });
 
-  it('cloud view: Google Workspace and other cloud links, KPIs Total Cloud / Google Drive / Cloud Lainnya', () => {
+  it('cloud view: only storage links (Drive/OneDrive), KPIs Total Cloud / Google Drive / Cloud Lainnya', () => {
     const sel = select({ view: 'cloud' });
-    expect(sel.rows.map((it) => it.id).sort()).toEqual([2, 4, 6, 8]);
-    expect(sel.tabCounts).toEqual({ all: 4, verified: 4, missing: 0 });
+    // Fixture: only id 8 (OneDrive) is a cloud storage link; Sheets links stay out of Cloud.
+    expect(sel.rows.map((it) => it.id)).toEqual([8]);
+    expect(sel.tabCounts).toEqual({ all: 1, verified: 1, missing: 0 });
     const summary = summarize('cloud', sel.rows, buildJobStyles(FIXTURE));
-    expect(summary).toMatchObject({ n: 4, pct: 95, badge: { label: 'Sehat' } });
+    expect(summary).toMatchObject({ n: 1, pct: 100, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
-      { label: 'Total Cloud', value: 4 },
-      { label: 'Google Drive', value: 3 },
+      { label: 'Total Cloud', value: 1 },
+      { label: 'Google Drive', value: 0 },
       { label: 'Cloud Lainnya', value: 1 },
     ]);
   });
@@ -132,25 +133,30 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(viewDataset(many, 'frequent').map((it) => it.openCount)).toEqual([20, 19, 18, 17, 16, 15, 14, 13, 12, 11]);
   });
 
-  it('link and cloud views differ on generic links; legacy local entries stay in Semua only', () => {
-    const withGeneric: SpreadsheetItem[] = [
+  it('link and cloud views differ: Cloud keeps only Drive/OneDrive/SharePoint/Dropbox storage links', () => {
+    const withMore: SpreadsheetItem[] = [
       ...FIXTURE,
-      { ...byId(2), id: 200, name: 'Link Umum', locationPath: 'https://example.com/sheet-publik', fileExt: 'link', openCount: 0, lastOpenedAt: null },
+      { ...byId(2), id: 200, name: 'Link Umum', locationPath: 'https://example.com/sheet-publik', fileExt: 'link' },
+      { ...byId(2), id: 201, name: 'Drive File', locationPath: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view', fileExt: 'link' },
+      { ...byId(2), id: 202, name: 'Google Form', locationPath: 'https://forms.gle/AbCdEf123456', fileExt: 'link' },
+      { ...byId(2), id: 203, name: 'Cognito Form', locationPath: 'https://www.cognitoforms.com/MyOrg/MyForm', fileExt: 'link' },
     ];
-    expect(viewDataset(withGeneric, 'link').map((it) => it.id)).toEqual(expect.arrayContaining([2, 4, 6, 8, 200]));
-    expect(viewDataset(withGeneric, 'cloud').map((it) => it.id).sort((a, b) => a - b)).toEqual([2, 4, 6, 8]);
+    // Link view keeps every link (Sheets, Drive, OneDrive, generic, forms).
+    expect(viewDataset(withMore, 'link').map((it) => it.id).sort((a, b) => a - b)).toEqual([2, 4, 6, 8, 200, 201, 202, 203]);
+    // Cloud view only has OneDrive (8) and Drive (201): Sheets 2/4/6, generic, forms are excluded.
+    expect(viewDataset(withMore, 'cloud').map((it) => it.id).sort((a, b) => a - b)).toEqual([8, 201]);
     expect(viewDataset(FIXTURE, 'all')).toHaveLength(11);
-    const cloudSummary = summarize('cloud', viewDataset(withGeneric, 'cloud'), buildJobStyles(FIXTURE));
+    const cloudSummary = summarize('cloud', viewDataset(withMore, 'cloud'), buildJobStyles(FIXTURE));
     expect(cloudSummary.kpis).toEqual([
-      { label: 'Total Cloud', value: 4 },
-      { label: 'Google Drive', value: 3 },
+      { label: 'Total Cloud', value: 2 },
+      { label: 'Google Drive', value: 1 },
       { label: 'Cloud Lainnya', value: 1 },
     ]);
-    const linkSummary = summarize('link', viewDataset(withGeneric, 'link'), buildJobStyles(FIXTURE));
+    const linkSummary = summarize('link', viewDataset(withMore, 'link'), buildJobStyles(FIXTURE));
     expect(linkSummary.kpis).toEqual([
-      { label: 'Total Link', value: 5 },
+      { label: 'Total Link', value: 8 },
       { label: 'Google Sheets', value: 3 },
-      { label: 'Link Lainnya', value: 2 },
+      { label: 'Link Lainnya', value: 5 },
     ]);
   });
 
@@ -256,6 +262,8 @@ describe('empty states', () => {
     const localOnly = FIXTURE.filter((it) => it.sourceType === 'local');
     expect(select({ items: localOnly, view: 'link' }).emptyKind).toBe('view');
     expect(select({ items: localOnly, view: 'cloud' }).emptyKind).toBe('view');
+    const sheetsOnly = FIXTURE.filter((it) => it.id === 2 || it.id === 4 || it.id === 6);
+    expect(select({ items: sheetsOnly, view: 'cloud' }).emptyKind).toBe('view');
     const genericOnly: SpreadsheetItem[] = [
       { ...byId(2), id: 200, locationPath: 'https://example.com/sheet-publik', fileExt: 'link' },
     ];
@@ -354,8 +362,10 @@ describe('readiness thresholds and summary details', () => {
     const links = withUnchecked.filter((it) => it.sourceType === 'link');
     expect(kpisFor('link', links, { healthy: 4, missing: 0, unchecked: 0 }))
       .toEqual([{ label: 'Total Link', value: 4 }, { label: 'Google Sheets', value: 3 }, { label: 'Link Lainnya', value: 1 }]);
-    expect(kpisFor('cloud', links, { healthy: 4, missing: 0, unchecked: 0 }))
-      .toEqual([{ label: 'Total Cloud', value: 4 }, { label: 'Google Drive', value: 3 }, { label: 'Cloud Lainnya', value: 1 }]);
+    const cloudLinks = viewDataset(links, 'cloud');
+    expect(cloudLinks).toHaveLength(1);
+    expect(kpisFor('cloud', cloudLinks, { healthy: 1, missing: 0, unchecked: 0 }))
+      .toEqual([{ label: 'Total Cloud', value: 1 }, { label: 'Google Drive', value: 0 }, { label: 'Cloud Lainnya', value: 1 }]);
   });
 });
 
