@@ -2714,6 +2714,126 @@ button:disabled {
   background: var(--lime-hover);
 }
 
+/* Empty database state — Kokonut UI-inspired fanned-card art + reveal motion (UI only). */
+.empty-database {
+  padding-top: 42px;
+}
+
+.empty-database .empty-icon {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.empty-art {
+  position: relative;
+  width: 150px;
+  height: 92px;
+}
+
+.empty-art-back {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 8px;
+  height: 76px;
+  border-radius: 16px;
+  background: #f8f9fb;
+  box-shadow: inset 0 0 0 1px #dfe4ea;
+}
+
+.empty-art-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  height: 80px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1.5px dashed #c4ccd6;
+  background: #fff;
+  box-shadow: 0 12px 28px -16px rgba(16, 19, 20, 0.32);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.empty-art-tile {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #b4ff29, #5eead4);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px -8px rgba(125, 184, 28, 0.75);
+}
+
+.empty-art-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.empty-art-lines i {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e7ec;
+}
+
+.empty-art-lines i:last-child {
+  background: #eef1f4;
+}
+
+.empty-database .empty-title {
+  margin-top: 18px;
+  font-size: 20px;
+}
+
+.empty-database .empty-desc {
+  margin-top: 9px;
+  color: #5b6470;
+  line-height: 1.55;
+}
+
+.empty-database .empty-code {
+  background: #e7ebef;
+  color: #374151;
+  box-shadow: inset 0 0 0 1px rgba(16, 19, 20, 0.05);
+}
+
+.empty-database .empty-actions {
+  margin-top: 20px;
+}
+
+.empty-database .empty-btn.is-lime {
+  height: 40px;
+  min-width: 232px;
+  padding: 0 22px;
+  border-radius: 20px;
+  font-size: 12px;
+  box-shadow: 0 14px 28px -18px rgba(125, 184, 28, 0.7);
+}
+
+.empty-database .empty-btn.is-lime:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 32px -18px rgba(125, 184, 28, 0.8);
+}
+
+.empty-database .empty-btn.is-lime:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-database .empty-btn.is-lime:hover {
+    transform: none;
+  }
+}
+
 .panel-skeleton {
   padding: 0 10px 18px 16px;
 }

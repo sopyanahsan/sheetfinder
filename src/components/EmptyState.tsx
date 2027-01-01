@@ -1,6 +1,47 @@
+import { useState } from 'react';
 import { CircleAlert, FileSpreadsheet, History, Link2, Plus, RefreshCw, Search } from 'lucide-react';
+import { MotionConfig, motion } from 'motion/react';
 import type { EmptyKind, TabCounts } from '../lib/selectors';
 import type { ViewId } from '../lib/types';
+
+const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+const MORPH = { type: 'spring', stiffness: 380, damping: 34 } as const;
+const REVEAL_MS = { duration: 0.3, ease: EASE_OUT } as const;
+
+/**
+ * Kokonut UI-inspired illustration for the empty database state: two blank cards fanned behind
+ * a dashed card, which lifts and spreads while the primary action is hovered/focused.
+ */
+function DatabaseEmptyArt({ primed }: { primed: boolean }) {
+  const spread = primed ? 1.35 : 1;
+  return (
+    <div className="empty-art" aria-hidden="true">
+      {[-1, 1].map((side) => (
+        <motion.span
+          key={side}
+          className="empty-art-back"
+          initial={{ rotate: 0, x: 0, y: 0, opacity: 0 }}
+          animate={{ rotate: side * 7.5 * spread, x: side * 22 * spread, y: 6, opacity: 1 }}
+          transition={MORPH}
+        />
+      ))}
+      <motion.span
+        className="empty-art-card"
+        initial={{ y: 8, opacity: 0 }}
+        animate={{ y: primed ? -5 : 0, opacity: 1 }}
+        transition={MORPH}
+      >
+        <span className="empty-art-tile">
+          <FileSpreadsheet size={16} strokeWidth={2.1} aria-hidden="true" />
+        </span>
+        <span className="empty-art-lines">
+          <i style={{ width: 56 }} />
+          <i style={{ width: 36 }} />
+        </span>
+      </motion.span>
+    </div>
+  );
+}
 
 export interface EmptyStateProps {
   kind: Exclude<EmptyKind, null> | 'error';
@@ -24,6 +65,7 @@ interface Content {
 
 /** Empty / error panel states (search-empty frame 07, database-empty, per-view empty, API error). */
 export function EmptyState({ kind, view, onReset, onAdd, onShowAll, onRetry }: EmptyStateProps) {
+  const [primed, setPrimed] = useState(false);
   const darkBtn = (label: string, icon: React.ReactNode, onClick: () => void, disabled = false) => (
     <button type="button" className="empty-btn is-dark" onClick={onClick} disabled={disabled}>
       {icon}
@@ -57,7 +99,17 @@ export function EmptyState({ kind, view, onReset, onAdd, onShowAll, onRetry }: E
         </>
       ),
       actions: (
-        <button type="button" className="empty-btn is-lime" onClick={onAdd}>
+        <button
+          type="button"
+          className="empty-btn is-lime"
+          onClick={onAdd}
+          onFocus={() => setPrimed(true)}
+          onBlur={() => setPrimed(false)}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse') setPrimed(true);
+          }}
+          onPointerLeave={() => setPrimed(false)}
+        >
           <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
           Tambah spreadsheet pertama
         </button>
@@ -138,8 +190,45 @@ export function EmptyState({ kind, view, onReset, onAdd, onShowAll, onRetry }: E
     };
   }
 
+  const isDatabase = kind === 'database';
+  const wrapperClass = `empty empty-${kind}${c.tone === 'error' ? ' is-error' : ''}`;
+  if (isDatabase) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className={wrapperClass} role="status">
+          <div className="empty-icon" aria-hidden="true">
+            <DatabaseEmptyArt primed={primed} />
+          </div>
+          <motion.h2
+            className="empty-title"
+            initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ ...REVEAL_MS, delay: 0.1 }}
+          >
+            {c.title}
+          </motion.h2>
+          <motion.p
+            className="empty-desc"
+            initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ ...REVEAL_MS, delay: 0.16 }}
+          >
+            {c.desc}
+          </motion.p>
+          <motion.div
+            className="empty-actions"
+            initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ ...REVEAL_MS, delay: 0.22 }}
+          >
+            {c.actions}
+          </motion.div>
+        </div>
+      </MotionConfig>
+    );
+  }
   return (
-    <div className={`empty empty-${kind}${c.tone === 'error' ? ' is-error' : ''}`} role="status">
+    <div className={wrapperClass} role="status">
       <div className="empty-icon" aria-hidden="true">{c.icon}</div>
       <h2 className="empty-title">{c.title}</h2>
       <p className="empty-desc">{c.desc}</p>
