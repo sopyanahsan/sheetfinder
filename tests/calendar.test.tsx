@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { buildCalendarMonth, clockParts, dateKey, weekdayIndex } from '../src/lib/calendar';
 import { CalendarClockCard } from '../src/components/CalendarClockCard';
@@ -54,25 +54,30 @@ describe('calendar helpers', () => {
 });
 
 describe('CalendarClockCard — Kalender dan jam widget', () => {
-  it('renders the current month table, today highlight, live clock and full Indonesian date', () => {
+  it('renders the shadcn calendar, today highlight, live clock and full Indonesian date', () => {
     const { container } = render(<CalendarClockCard now={at(2026, 11, 31, 23, 14, 23).getTime()} />);
     const card = screen.getByRole('region', { name: 'Kalender dan jam' });
     expect(card).toHaveClass('ready-card', 'calendar-card');
 
-    expect(within(card).getByText('Desember 2026')).toBeInTheDocument();
-    const table = within(card).getByRole('table', { name: 'Kalender Desember 2026' });
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+    const calendar = container.querySelector('.calendar-widget');
+    expect(calendar).not.toBeNull();
+    const grid = within(card).getByRole('grid', { name: 'Desember 2026' });
+    expect(Array.from(grid.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
       'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min',
     ]);
-    expect(within(table).getAllByRole('cell')).toHaveLength(31); // outside-month cells are aria-hidden
-    expect(table.querySelectorAll('td')).toHaveLength(35);
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(5);
+    expect(grid.querySelectorAll('td')).toHaveLength(35);
+    expect(grid.querySelectorAll('tbody tr')).toHaveLength(5);
 
-    const today = container.querySelector('[aria-current="date"]');
+    // Month/year dropdowns use the Indonesian locale and match the displayed month.
+    expect((container.querySelector('.rdp-months_dropdown') as HTMLSelectElement).value).toBe('11');
+    expect((container.querySelector('.rdp-years_dropdown') as HTMLSelectElement).value).toBe('2026');
+
+    const today = container.querySelector('[data-today="true"]');
     expect(today).toHaveTextContent('31');
-    expect(today?.querySelector('.calendar-today')).toHaveTextContent('31');
-    expect(container.querySelectorAll('.calendar-table td.is-outside').length).toBe(4);
-    expect(container.querySelectorAll('.calendar-today')).toHaveLength(1);
+    expect(today).toHaveClass('rdp-today');
+    expect(container.querySelectorAll('.rdp-outside')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-today="true"]')).toHaveLength(1);
+    expect(container.querySelector('[data-selected-single="true"]')).toHaveTextContent('31');
 
     expect(within(card).getByText('Waktu lokal')).toBeInTheDocument();
     const time = card.querySelector('time');
@@ -82,17 +87,32 @@ describe('CalendarClockCard — Kalender dan jam widget', () => {
     expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
   });
 
+  it('selects a day when clicked and can switch months from the dropdown', async () => {
+    const { container } = render(<CalendarClockCard now={at(2026, 11, 31, 10, 0, 0).getTime()} />);
+    const card = screen.getByRole('region', { name: 'Kalender dan jam' });
+    const day15 = within(card).getByRole('button', { name: /15/ });
+    day15.click();
+    await screen.findByText('15', { selector: '[data-selected-single="true"]' });
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
+
+    const monthSelect = container.querySelector('.rdp-months_dropdown') as HTMLSelectElement;
+    fireEvent.change(monthSelect, { target: { value: '0' } });
+    const yearSelect = container.querySelector('.rdp-years_dropdown') as HTMLSelectElement;
+    fireEvent.change(yearSelect, { target: { value: '2027' } });
+    expect(within(card).getByRole('grid', { name: 'Januari 2027' })).toBeInTheDocument();
+  });
+
   it('updates month, weekday, date and today marker when the timestamp crosses midnight', () => {
     const { rerender, container } = render(<CalendarClockCard now={at(2026, 11, 31, 23, 59, 59).getTime()} />);
-    expect(container.querySelector('.calendar-month-title')).toHaveTextContent('Desember 2026');
-    expect(container.querySelector('[aria-current="date"]')).toHaveTextContent('31');
+    expect(within(container).getByRole('grid', { name: 'Desember 2026' })).toBeInTheDocument();
+    expect(container.querySelector('[data-today="true"]')).toHaveTextContent('31');
 
     rerender(<CalendarClockCard now={at(2027, 0, 1, 0, 0, 5).getTime()} />);
-    expect(container.querySelector('.calendar-month-title')).toHaveTextContent('Januari 2027');
+    expect(within(container).getByRole('grid', { name: 'Januari 2027' })).toBeInTheDocument();
     expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Jumat');
     expect(container.querySelector('.calendar-full-date')).toHaveTextContent('1 Januari 2027');
     expect(container.querySelector('time')).toHaveTextContent('00:00:05');
-    expect(container.querySelectorAll('.calendar-today')).toHaveLength(1);
-    expect(container.querySelector('[aria-current="date"]')).toHaveTextContent('1');
+    expect(container.querySelectorAll('[data-today="true"]')).toHaveLength(1);
+    expect(container.querySelector('[data-today="true"]')).toHaveTextContent('1');
   });
 });

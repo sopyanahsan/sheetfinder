@@ -109,12 +109,16 @@ test.describe('SheetFinder', () => {
     await expect(page.getByRole('region', { name: 'Jam Kerja' })).toHaveCount(0);
     await expect(page.locator('.work-card')).toHaveCount(0);
 
-    // Calendar + clock card beside the KPI card: current-month table, one today marker, live clock.
+    // Calendar + clock card beside the KPI card: shadcn calendar, one today marker, live clock.
     const calendarCard = page.getByRole('region', { name: 'Kalender dan jam' });
     await expect(calendarCard).toBeVisible();
     await expect(calendarCard.getByText('Waktu lokal')).toBeVisible();
-    await expect(calendarCard.locator('.calendar-table td')).toHaveCount(35);
-    await expect(calendarCard.locator('[aria-current="date"]')).toHaveCount(1);
+    await expect(calendarCard.locator('.calendar-widget')).toBeVisible();
+    await expect(calendarCard.locator('.rdp-month_grid')).toBeVisible();
+    await expect(calendarCard.locator('[data-today="true"]')).toHaveCount(1);
+    await expect(calendarCard.locator('[data-selected-single="true"]')).toHaveCount(1);
+    await expect(calendarCard.locator('.rdp-months_dropdown')).toHaveCount(1);
+    await expect(calendarCard.locator('.rdp-years_dropdown')).toHaveCount(1);
     await expect(calendarCard.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
     await expect(calendarCard.locator('.calendar-full-date')).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
 

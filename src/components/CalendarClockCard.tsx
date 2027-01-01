@@ -1,22 +1,35 @@
 import { useEffect, useState } from 'react';
-import { buildCalendarMonth, clockParts } from '../lib/calendar';
+import { id as localeId } from 'date-fns/locale';
+import { Calendar } from '@/components/ui/calendar';
+import { buildCalendarMonth, clockParts, dateKey } from '../lib/calendar';
 
 export interface CalendarClockCardProps {
   /** Fixed timestamp (ms) for tests/previews; when omitted the card ticks every second. */
   now?: number;
 }
 
+const startOfDay = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
 /**
- * Compact summary card beside the KPI card: current-month calendar with today marked, a live
- * local clock, and the full Indonesian date (weekday, day, month, year).
+ * Summary card beside the KPI card: interactive shadcn calendar (month/year dropdowns, selected
+ * day), a live local clock, and the full Indonesian date.
  */
 export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
   const [tick, setTick] = useState(() => Date.now());
+  const [selected, setSelected] = useState<Date | undefined>(() => startOfDay(new Date(now ?? tick)));
+  const [month, setMonth] = useState<Date>(() => startOfDay(new Date(now ?? tick)));
 
   useEffect(() => {
     if (now !== undefined) return;
     const timer = setInterval(() => setTick(Date.now()), 1000);
     return () => clearInterval(timer);
+  }, [now]);
+
+  useEffect(() => {
+    if (now === undefined) return;
+    const day = startOfDay(new Date(now));
+    setSelected(day);
+    setMonth(day);
   }, [now]);
 
   const date = new Date(now ?? tick);
@@ -27,34 +40,28 @@ export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
     <section className="ready-card calendar-card" aria-label="Kalender dan jam">
       <div className="calendar-layout">
         <div className="calendar-month">
-          <p className="calendar-month-title">{calendar.title}</p>
-          <table className="calendar-table" aria-label={`Kalender ${calendar.title}`}>
-            <thead>
-              <tr>
-                {calendar.weekdaysShort.map((short, i) => (
-                  <th key={short} scope="col">
-                    <abbr title={calendar.weekdaysLong[i]}>{short}</abbr>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {calendar.weeks.map((week, row) => (
-                <tr key={row}>
-                  {week.map((cell) => (
-                    <td
-                      key={cell.key}
-                      className={cell.inMonth ? undefined : 'is-outside'}
-                      aria-current={cell.isToday ? 'date' : undefined}
-                      aria-hidden={cell.inMonth ? undefined : true}
-                    >
-                      {cell.isToday ? <span className="calendar-today">{cell.day}</span> : cell.day}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Calendar
+            mode="single"
+            selected={selected}
+            onSelect={(day) => {
+              if (!day) return;
+              const picked = startOfDay(day);
+              setSelected(picked);
+              setMonth(picked);
+            }}
+            month={month}
+            onMonthChange={setMonth}
+            defaultMonth={month}
+            today={startOfDay(date)}
+            locale={localeId}
+            weekStartsOn={1}
+            showOutsideDays
+            captionLayout="dropdown"
+            startMonth={new Date(2000, 0)}
+            endMonth={new Date(2040, 11)}
+            className="calendar-widget"
+            aria-label={`Kalender ${calendar.title}`}
+          />
         </div>
 
         <div className="calendar-now">
@@ -70,7 +77,7 @@ export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
               </time>
             </p>
           </div>
-          <div className="calendar-date">
+          <div className="calendar-date" data-selected-day={selected ? dateKey(selected) : undefined}>
             <p className="calendar-weekday">{calendar.weekdayLong}</p>
             <p className="calendar-full-date">{calendar.dateLabel}</p>
           </div>

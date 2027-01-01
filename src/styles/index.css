@@ -677,8 +677,16 @@ button:disabled {
   z-index: 2;
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
   gap: 14px;
+}
+
+/* KPI card fills the height of the taller shadcn calendar card and centres its content. */
+.summary-row > .kpi-card {
+  height: auto;
+  min-height: 122px;
+  justify-content: center;
 }
 
 /* ---------------------------------------------------------------- KPI card */
@@ -998,117 +1006,232 @@ button:disabled {
 
 /* ---------------------------------------------------------------- calendar + clock widget */
 .calendar-card {
-  container-type: inline-size;
-  container-name: calendar;
-  padding: 9px 16px;
+  padding: 12px 14px;
+  height: auto;
+  min-height: 122px;
+  align-self: stretch;
 }
 
 .calendar-layout {
   width: 100%;
   height: 100%;
   min-width: 0;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.9fr);
-  grid-template-rows: minmax(0, 1fr);
-  column-gap: 14px;
+  display: flex;
   align-items: stretch;
+  gap: 18px;
 }
 
 .calendar-month {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.calendar-month-title {
   flex: none;
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 14px;
-  letter-spacing: -0.2px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* shadcn Calendar (react-day-picker) recoloured to the SheetFinder dark/lime theme. */
+.calendar-widget {
+  --cell-size: 30px;
+  --cell-radius: 9px;
+  width: fit-content;
+  padding: 8px 8px 6px;
+  border-radius: 16px;
+  background: #171a1b;
   color: var(--white);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  color-scheme: dark;
 }
 
-.calendar-table {
-  flex: 1 1 0;
-  width: 100%;
-  min-height: 0;
-  border-collapse: collapse;
-  table-layout: fixed;
+.calendar-widget .rdp-nav {
+  top: 4px;
+  padding: 0 4px;
 }
 
-.calendar-table th {
-  height: 10px;
-  padding: 0;
-  font-family: var(--font-body);
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 10px;
-  color: var(--dim);
-  text-align: center;
-}
-
-.calendar-table abbr {
-  text-decoration: none;
-}
-
-.calendar-table td {
-  position: relative;
-  padding: 0;
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 13px;
-  color: var(--soft);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.calendar-table td.is-outside {
-  color: #808a96;
-  font-weight: 400;
-}
-
-/* The highlight is absolutely positioned so it never inflates the table row height. */
-.calendar-table td[aria-current='date'] {
-  z-index: 1;
-}
-
-.calendar-today {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+.calendar-widget .rdp-button_previous,
+.calendar-widget .rdp-button_next {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 19px;
-  height: 15px;
-  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.calendar-widget .rdp-button_previous:hover,
+.calendar-widget .rdp-button_next:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+}
+
+.calendar-widget .rdp-chevron {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.calendar-widget .rdp-month_caption {
+  height: 30px;
+  padding: 0 32px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+  color: var(--white);
+}
+
+.calendar-widget .rdp-dropdowns {
+  height: 30px;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-widget .rdp-dropdown_root {
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0 6px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 0.16s ease;
+}
+
+.calendar-widget .rdp-dropdown_root:hover {
+  background: rgba(180, 255, 41, 0.14);
+}
+
+.calendar-widget .rdp-caption_label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 8px;
+  color: var(--white);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: 0;
+}
+
+.calendar-widget .rdp-caption_label svg {
+  color: var(--lime);
+}
+
+.calendar-widget .rdp-dropdown {
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.calendar-widget .rdp-dropdown option {
+  background: #1c2022;
+  color: var(--white);
+}
+
+.calendar-widget .rdp-weekdays {
+  margin-top: 4px;
+}
+
+.calendar-widget .rdp-weekday {
+  height: 22px;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--dim);
+  text-transform: none;
+}
+
+.calendar-widget .rdp-week {
+  height: var(--cell-size);
+  margin-top: 3px;
+}
+
+.calendar-widget .rdp-day {
+  padding: 0;
+  background: transparent;
+}
+
+.calendar-widget .rdp-day_button {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cell-radius);
+  background: transparent;
+  color: var(--soft);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.calendar-widget .rdp-day_button:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--white);
+}
+
+.calendar-widget .rdp-day_button:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 1px;
+}
+
+.calendar-widget .rdp-outside .rdp-day_button {
+  color: #6f7884;
+  opacity: 0.55;
+}
+
+.calendar-widget .rdp-today {
+  background: transparent;
+}
+
+.calendar-widget .rdp-today .rdp-day_button {
+  color: var(--lime);
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px rgba(180, 255, 41, 0.45);
+}
+
+.calendar-widget [data-selected-single="true"],
+.calendar-widget [data-selected-single="true"]:hover,
+.calendar-widget .rdp-today [data-selected-single="true"],
+.calendar-widget .rdp-today [data-selected-single="true"]:hover {
   background: var(--lime);
   color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 9.5px;
   font-weight: 800;
-  line-height: 1;
+  box-shadow: 0 8px 16px -10px rgba(180, 255, 41, 0.75);
+}
+
+.calendar-widget .rdp-disabled .rdp-day_button {
+  color: var(--dim);
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .calendar-now {
-  min-width: 0;
-  min-height: 0;
+  flex: 1 1 152px;
+  min-width: 150px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
-  overflow: hidden;
+  gap: 14px;
+  padding-left: 18px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.calendar-clock {
+  min-width: 0;
 }
 
 .calendar-clock-label {
@@ -1117,9 +1240,9 @@ button:disabled {
   align-items: center;
   gap: 5px;
   font-family: var(--font-body);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 500;
-  line-height: 11px;
+  line-height: 12px;
   color: var(--sf-muted);
   white-space: nowrap;
 }
@@ -1133,12 +1256,12 @@ button:disabled {
 }
 
 .calendar-clock-time {
-  margin: 1px 0 0;
+  margin: 5px 0 0;
   font-family: var(--font-ui);
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
-  line-height: 29px;
-  letter-spacing: -0.9px;
+  line-height: 34px;
+  letter-spacing: -1px;
   color: var(--white);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1146,7 +1269,7 @@ button:disabled {
 
 .calendar-sec {
   margin-left: 1px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0;
   color: var(--sf-muted);
@@ -1159,98 +1282,59 @@ button:disabled {
 .calendar-weekday {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 13px;
+  line-height: 17px;
   color: var(--lime);
   white-space: nowrap;
 }
 
 .calendar-full-date {
-  margin: 0;
+  margin: 2px 0 0;
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 13px;
-  color: var(--soft);
+  line-height: 15px;
+  color: var(--sf-muted);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* When the calendar card spans a wide row, switch it to a wider,
-   calmer composition instead of stretching the compact two-column layout. */
-@container calendar (min-width: 660px) {
+@media (max-width: 960px) {
+  .calendar-card {
+    width: fit-content;
+    max-width: 100%;
+  }
+
   .calendar-layout {
-    grid-template-columns: 340px minmax(0, 1fr);
-    column-gap: 30px;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .calendar-card {
+    width: 100%;
+    padding: 10px;
   }
 
-  .calendar-month-title {
-    font-size: 14px;
-    line-height: 16px;
+  .calendar-layout {
+    flex-direction: column;
+    gap: 10px;
   }
 
-  .calendar-table th {
-    height: 12px;
-    font-size: 9.5px;
-    line-height: 12px;
-  }
-
-  .calendar-table td {
-    font-size: 11px;
-    line-height: 12px;
-  }
-
-  .calendar-today {
-    width: 21px;
-    height: 15px;
-    border-radius: 5px;
-    font-size: 10.5px;
+  .calendar-month {
+    justify-content: center;
+    width: 100%;
   }
 
   .calendar-now {
+    flex: none;
+    min-width: 0;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 0;
-  }
-
-  .calendar-clock {
-    flex: none;
-  }
-
-  .calendar-clock-label {
-    font-size: 10px;
-    line-height: 12px;
-  }
-
-  .calendar-clock-time {
-    font-size: 34px;
-    line-height: 36px;
-    letter-spacing: -1.1px;
-  }
-
-  .calendar-sec {
-    font-size: 13px;
-  }
-
-  .calendar-date {
-    padding-left: 24px;
-    border-left: 1px solid #ffffff12;
-  }
-
-  .calendar-weekday {
-    font-size: 14px;
-    line-height: 18px;
-    color: var(--white);
-  }
-
-  .calendar-full-date {
-    margin-top: 2px;
-    font-size: 13px;
-    line-height: 17px;
-    color: var(--sf-muted);
+    padding: 10px 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 }
 

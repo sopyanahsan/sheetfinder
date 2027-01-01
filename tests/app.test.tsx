@@ -291,8 +291,9 @@ describe('App — initial load and views', () => {
 
     const calendarCard = screen.getByRole('region', { name: 'Kalender dan jam' });
     expect(within(calendarCard).getByText('Waktu lokal')).toBeInTheDocument();
-    expect(calendarCard.querySelectorAll('.calendar-table td')).toHaveLength(35);
-    expect(calendarCard.querySelectorAll('[aria-current="date"]')).toHaveLength(1);
+    expect(calendarCard.querySelector('.calendar-widget')).not.toBeNull();
+    expect(calendarCard.querySelectorAll('[data-today="true"]')).toHaveLength(1);
+    expect(calendarCard.querySelectorAll('[data-selected-single="true"]')).toHaveLength(1);
     expect(calendarCard.querySelector('time')?.textContent).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(calendarCard.querySelector('.calendar-full-date')?.textContent).toMatch(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
 
@@ -398,7 +399,7 @@ describe('App — filters, tabs and empty state', () => {
     expect(screen.queryAllByRole('article')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Ekspor CSV' })).toBeDisabled();
 
-    await user.click(within(screen.getByRole('status')).getByRole('button', { name: 'Reset filter' }));
+    await user.click(within(document.querySelector('.empty') as HTMLElement).getByRole('button', { name: 'Reset filter' }));
     await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(11));
     expect(search).toHaveValue('');
     expect(screen.getByLabelText('0 filter aktif')).toBeInTheDocument();
