@@ -198,25 +198,27 @@ export function applyDropdowns(items: SpreadsheetItem[], filters: Pick<FilterSta
 
 export interface TabCounts {
   all: number;
-  verified: number;
-  missing: number;
+  urgent: number;
+  penting: number;
+  biasa: number;
+  nanti: number;
 }
 
-/** Notch counts from the dataset after view + search + dropdowns, before the notch filter. */
+/** Priority filter counts from the dataset after view + search + dropdowns, before the notch filter. */
 export function tabCountsOf(items: SpreadsheetItem[]): TabCounts {
-  let verified = 0;
-  let missing = 0;
+  const counts: TabCounts = { all: items.length, urgent: 0, penting: 0, biasa: 0, nanti: 0 };
   for (const it of items) {
-    if (it.locationStatus === 'ok' || it.locationStatus === 'link') verified += 1;
-    else if (it.locationStatus === 'missing') missing += 1;
+    const priority = it.priority ?? 'biasa';
+    if (priority === 'urgent' || priority === 'penting' || priority === 'biasa' || priority === 'nanti') {
+      counts[priority] += 1;
+    }
   }
-  return { all: items.length, verified, missing };
+  return counts;
 }
 
 export function applyTab(items: SpreadsheetItem[], tab: TabId): SpreadsheetItem[] {
-  if (tab === 'verified') return items.filter((it) => it.locationStatus === 'ok' || it.locationStatus === 'link');
-  if (tab === 'missing') return items.filter((it) => it.locationStatus === 'missing');
-  return items;
+  if (tab === 'all') return items;
+  return items.filter((it) => (it.priority ?? 'biasa') === tab);
 }
 
 export function activeFilterCount(filters: FilterState): number {

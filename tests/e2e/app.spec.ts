@@ -148,9 +148,11 @@ test.describe('SheetFinder', () => {
     await expect(page.locator('.card', { hasText: 'Produksi Bulanan' }).getByLabel('Tipe OneDrive')).toBeVisible();
     await expect(page.locator('.card', { hasText: 'Rekap Penjualan Q4' }).getByLabel('Tipe XLSX')).toBeVisible();
 
-    await expect(page.getByRole('tab', { name: 'Semua · 11' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tab', { name: 'Terverifikasi · 9' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'File Hilang · 2' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Filter prioritas file' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas Urgent (1)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas Penting (2)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas B aja (6)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas Ntar lagi (2)' })).toBeVisible();
     await expect(page.locator('.panel-count')).toHaveText('11 item');
 
     // First card (most recently opened) is selected, with its preview fields.
@@ -290,7 +292,7 @@ test.describe('SheetFinder', () => {
     await expect(page.locator('.cards .card')).toHaveCount(11);
   });
 
-  test('pencarian, dropdown, tab notch, dan empty state', async ({ page }) => {
+  test('pencarian, dropdown, filter badge prioritas, dan empty state', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
     const search = page.getByRole('textbox', { name: 'Cari spreadsheet' });
@@ -298,7 +300,7 @@ test.describe('SheetFinder', () => {
     await search.fill('zzz-tidak-ada');
     await expect(page.locator('.empty-title')).toHaveText('Tidak ada spreadsheet yang cocok');
     await expect(page.locator('.card')).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: 'Semua · 0' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas B aja (0)' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ekspor CSV' })).toBeDisabled();
     await expect(page.locator('.filter-count')).toHaveText('1');
 
@@ -307,27 +309,32 @@ test.describe('SheetFinder', () => {
     await expect(search).toHaveValue('');
     await expect(page.locator('.filter-count')).toHaveText('0');
 
-    // Debounced search + notch counts after view+search+filters, before the notch filter.
+    // Debounced search + priority counts after view+search+filters, before the badge filter.
     await search.fill('hr');
-    await expect(page.getByRole('tab', { name: 'Semua · 3' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Terverifikasi · 2' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'File Hilang · 1' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas Urgent (0)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas Penting (0)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas B aja (2)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas Ntar lagi (1)' })).toBeVisible();
     await expect(page.locator('.card')).toHaveCount(3);
     await expect(page.locator('.filter-count')).toHaveText('1');
 
-    await page.getByRole('tab', { name: 'Terverifikasi · 2' }).click();
+    await page.getByRole('button', { name: 'Filter prioritas B aja (2)' }).click();
     await expect(page.locator('.card')).toHaveCount(2);
-    await page.getByRole('tab', { name: 'File Hilang · 1' }).click();
+    await expect(page.getByRole('button', { name: 'Filter prioritas B aja (2)' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Filter prioritas Ntar lagi (1)' }).click();
     await expect(page.locator('.card')).toHaveCount(1);
     await expect(page.locator('.card-name')).toHaveText('Rekap Lembur November');
-    // The notch filter is not counted in the active filter badge.
+    // The priority filter is not counted in the active filter badge.
     await expect(page.locator('.filter-count')).toHaveText('1');
 
     await page.getByRole('button', { name: 'Hapus pencarian' }).click();
     await expect(page.locator('.card')).toHaveCount(2);
-    await expect(page.getByRole('tab', { name: 'Semua · 11' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter prioritas B aja (6)' })).toBeVisible();
+    // Clicking the active badge again clears the priority filter and shows every file.
+    await page.getByRole('button', { name: 'Filter prioritas Ntar lagi (2)' }).click();
+    await expect(page.locator('.card')).toHaveCount(11);
+    await expect(page.getByRole('button', { name: 'Filter prioritas Ntar lagi (2)' })).toHaveAttribute('aria-pressed', 'false');
 
-    await page.getByRole('tab', { name: 'Semua · 11' }).click();
     const statusFilter = page.getByRole('combobox', { name: 'Filter status', exact: true });
     await statusFilter.click();
     const statusList = page.getByRole('listbox', { name: 'Filter status', exact: true });

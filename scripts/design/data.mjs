@@ -5,12 +5,14 @@
 export const DATA = [
   {
     id: 1, name: 'Rekap Penjualan Q4', job: 'Laporan Penjualan Q4', kind: 'local', ext: 'XLSX', status: 'ok',
+    priority: 'urgent',
     location: 'C:\\Users\\lenovo\\Documents\\Kerja\\Penjualan\\rekap-penjualan-q4.xlsx',
     tags: ['penjualan', 'q4', 'final'], notes: 'Versi final yang dipakai saat meeting mingguan.',
     openCount: 7, rank: 2, lastLabel: '2 jam lalu', created: '1 Des 2026', updated: '20 Des 2026',
   },
   {
     id: 2, name: 'Anggaran Operasional 2027', job: 'Anggaran 2027', kind: 'link', ext: 'GS', status: 'link',
+    priority: 'penting',
     location: 'https://docs.google.com/spreadsheets/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ2027/edit',
     tags: ['anggaran', '2027'], notes: 'Dibagikan ke tim finance lewat Google Sheets.',
     openCount: 5, rank: 26, lastLabel: 'Kemarin', created: '5 Nov 2026', updated: '27 Des 2026',
@@ -23,6 +25,7 @@ export const DATA = [
   },
   {
     id: 4, name: 'Rencana Capex 2027', job: 'Anggaran 2027', kind: 'link', ext: 'GS', status: 'link',
+    priority: 'penting',
     location: 'https://docs.google.com/spreadsheets/d/1CapexPlan2027XyZ9876543210AbCdEfGhIjKlMnOpQr/edit',
     tags: ['capex', '2027'], notes: '',
     openCount: 1, rank: 96, lastLabel: '4 hari lalu', created: '10 Nov 2026', updated: '20 Nov 2026',
@@ -59,12 +62,14 @@ export const DATA = [
   },
   {
     id: 10, name: 'Rekap Lembur November', job: 'Administrasi HR', kind: 'local', ext: 'XLSX', status: 'missing',
+    priority: 'nanti',
     location: 'C:\\Users\\lenovo\\Documents\\Kerja\\HR\\rekap-lembur-november.xlsx',
     tags: ['hr', 'lembur', 'november'], notes: 'Rekap lembur untuk payroll November.',
     openCount: 0, rank: null, lastLabel: 'Belum pernah dibuka', created: '3 Nov 2026', updated: '1 Des 2026',
   },
   {
     id: 11, name: 'Stok Gudang 2025', job: 'Manajemen Stok', kind: 'local', ext: 'XLSX', status: 'missing',
+    priority: 'nanti',
     location: 'D:\\Arsip\\Stok\\stok-gudang-2025.xlsx',
     tags: ['stok', 'arsip'], notes: '',
     openCount: 0, rank: null, lastLabel: 'Belum pernah dibuka', created: '2 Nov 2026', updated: '2 Nov 2026',

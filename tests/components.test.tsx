@@ -582,7 +582,7 @@ describe('SpreadsheetModal', () => {
       location: item.locationPath,
       tags: item.tags,
       todos: item.todos,
-      priority: 'biasa',
+      priority: item.priority,
     })));
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_duplicate');
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_missing');
@@ -1018,7 +1018,7 @@ describe('TodoDetailModal — popup todolist', () => {
       location: item.locationPath,
       tags: item.tags,
       todos: [{ id: item.todos[0].id, text: 'Bagikan ke finance', done: true }],
-      priority: 'biasa',
+      priority: item.priority,
     }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
   });

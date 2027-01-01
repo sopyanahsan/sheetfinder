@@ -22,13 +22,13 @@ import {
   viewDataset,
 } from '../src/lib/selectors';
 import { avgLabel, formatDate, formatDateLong, jobInitials, relTime } from '../src/lib/format';
-import type { FilterState, SpreadsheetItem, ViewId } from '../src/lib/types';
+import type { FilterState, SpreadsheetItem, TabId, ViewId } from '../src/lib/types';
 import { EMPTY_FILTERS, FIXTURE, NOW } from './fixtures';
 
 const filters = (over: Partial<FilterState> = {}): FilterState => ({ ...EMPTY_FILTERS, ...over });
 const byId = (id: number): SpreadsheetItem => FIXTURE.find((it) => it.id === id)!;
 
-function select(over: Partial<{ view: ViewId; tab: 'all' | 'verified' | 'missing'; filters: FilterState; sort: 'last_opened' | 'name' | 'job' | 'created'; items: SpreadsheetItem[] }> = {}) {
+function select(over: Partial<{ view: ViewId; tab: TabId; filters: FilterState; sort: 'last_opened' | 'name' | 'job' | 'created'; items: SpreadsheetItem[] }> = {}) {
   return selectRows({
     items: over.items ?? FIXTURE,
     view: over.view ?? 'all',
@@ -66,10 +66,10 @@ describe('completeness & criteria (FR-02)', () => {
 });
 
 describe('view datasets, tabs and counts (FR-03)', () => {
-  it('all view: 11 entries, tabs 11/9/2, 91% readiness', () => {
+  it('all view: 11 entries, priority counts 1/2/6/2, 91% readiness', () => {
     const sel = select();
     expect(sel.rows).toHaveLength(11);
-    expect(sel.tabCounts).toEqual({ all: 11, verified: 9, missing: 2 });
+    expect(sel.tabCounts).toEqual({ all: 11, urgent: 1, penting: 2, biasa: 6, nanti: 2 });
     const summary = summarize('all', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 11, pct: 91, healthy: 9, missing: 2, unchecked: 0, openSum: 26, otherJobs: 2 });
     expect(summary.mini).toEqual({ local: 7, link: 4, missing: 2 });
@@ -86,7 +86,7 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     const sel = select({ view: 'cloud' });
     // Fixture: only id 8 (OneDrive) is a cloud storage link; Sheets links stay out of Cloud.
     expect(sel.rows.map((it) => it.id)).toEqual([8]);
-    expect(sel.tabCounts).toEqual({ all: 1, verified: 1, missing: 0 });
+    expect(sel.tabCounts).toEqual({ all: 1, urgent: 0, penting: 0, biasa: 1, nanti: 0 });
     const summary = summarize('cloud', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 1, pct: 100, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
@@ -99,7 +99,7 @@ describe('view datasets, tabs and counts (FR-03)', () => {
   it('link view: 4 entries, readiness 95%, KPIs Total Link / Google Sheets / Link Lainnya', () => {
     const sel = select({ view: 'link' });
     expect(sel.rows).toHaveLength(4);
-    expect(sel.tabCounts).toEqual({ all: 4, verified: 4, missing: 0 });
+    expect(sel.tabCounts).toEqual({ all: 4, urgent: 0, penting: 2, biasa: 2, nanti: 0 });
     const summary = summarize('link', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 4, pct: 95, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
@@ -113,7 +113,7 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     const sel = select({ view: 'frequent' });
     expect(sel.rows.map((it) => it.id)).toEqual([1, 2, 7, 5, 3, 6, 4, 8, 9]);
     expect(sel.rows.every((it) => it.openCount > 0)).toBe(true);
-    expect(sel.tabCounts).toEqual({ all: 9, verified: 9, missing: 0 });
+    expect(sel.tabCounts).toEqual({ all: 9, urgent: 1, penting: 2, biasa: 6, nanti: 0 });
     const summary = summarize('frequent', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 9, pct: 96, openSum: 26, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
@@ -160,23 +160,24 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     ]);
   });
 
-  it('tab counts are computed after search and dropdowns, before the notch filter', () => {
-    // Search "hr" → 3 entries (2 verified, 1 missing) regardless of active tab.
+  it('priority counts are computed after search and dropdowns, before the notch filter', () => {
+    // Search "hr" -> 3 entries (2 biasa, 1 nanti) regardless of active priority filter.
     const f = filters({ query: 'hr' });
-    expect(select({ filters: f }).tabCounts).toEqual({ all: 3, verified: 2, missing: 1 });
-    expect(select({ filters: f, tab: 'verified' }).rows.map((it) => it.id)).toEqual([6, 7]);
-    expect(select({ filters: f, tab: 'missing' }).rows.map((it) => it.id)).toEqual([10]);
-    expect(select({ filters: f, tab: 'missing' }).tabCounts).toEqual({ all: 3, verified: 2, missing: 1 });
+    const hrCounts = { all: 3, urgent: 0, penting: 0, biasa: 2, nanti: 1 };
+    expect(select({ filters: f }).tabCounts).toEqual(hrCounts);
+    expect(select({ filters: f, tab: 'biasa' }).rows.map((it) => it.id)).toEqual([6, 7]);
+    expect(select({ filters: f, tab: 'nanti' }).rows.map((it) => it.id)).toEqual([10]);
+    expect(select({ filters: f, tab: 'nanti' }).tabCounts).toEqual(hrCounts);
 
     const f2 = filters({ job: 'Administrasi HR', tag: 'hr' });
-    expect(select({ filters: f2 }).tabCounts).toEqual({ all: 3, verified: 2, missing: 1 });
+    expect(select({ filters: f2 }).tabCounts).toEqual(hrCounts);
 
     const f3 = filters({ status: 'missing' });
     expect(select({ filters: f3 }).rows.map((it) => it.id)).toEqual([10, 11]);
-    expect(select({ filters: f3 }).tabCounts).toEqual({ all: 2, verified: 0, missing: 2 });
-    expect(select({ filters: f3, tab: 'verified' }).rows).toEqual([]);
-    // Even when the active tab hides everything, counts still describe the pre-tab dataset.
-    expect(select({ filters: f3, tab: 'verified' }).tabCounts).toEqual({ all: 2, verified: 0, missing: 2 });
+    expect(select({ filters: f3 }).tabCounts).toEqual({ all: 2, urgent: 0, penting: 0, biasa: 0, nanti: 2 });
+    expect(select({ filters: f3, tab: 'biasa' }).rows).toEqual([]);
+    // Even when the active priority filter hides everything, counts still describe the pre-filter dataset.
+    expect(select({ filters: f3, tab: 'biasa' }).tabCounts).toEqual({ all: 2, urgent: 0, penting: 0, biasa: 0, nanti: 2 });
   });
 
   it('applies search to name, job, tags, todo texts and location with AND semantics', () => {
@@ -198,7 +199,10 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(applyDropdowns(FIXTURE, { job: '', status: 'ok', tag: 'hr' }).map((it) => it.id)).toEqual([7]);
     expect(applyDropdowns(FIXTURE, { job: 'Anggaran 2027', status: 'link', tag: 'capex' }).map((it) => it.id)).toEqual([4]);
     expect(applyTab(FIXTURE, 'all')).toHaveLength(11);
-    expect(applyTab(FIXTURE, 'verified').map((it) => it.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(applyTab(FIXTURE, 'urgent').map((it) => it.id)).toEqual([1]);
+    expect(applyTab(FIXTURE, 'penting').map((it) => it.id)).toEqual([2, 4]);
+    expect(applyTab(FIXTURE, 'biasa').map((it) => it.id)).toEqual([3, 5, 6, 7, 8, 9]);
+    expect(applyTab(FIXTURE, 'nanti').map((it) => it.id)).toEqual([10, 11]);
   });
 
   it('counts only search, job, status and tag as active filters', () => {
@@ -208,8 +212,8 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(activeFilterCount(filters({ query: 'rekap', job: 'Anggaran 2027' }))).toBe(2);
     expect(activeFilterCount(filters({ job: 'x', status: 'missing', tag: 'hr' }))).toBe(3);
     expect(activeFilterCount(filters({ query: 'x', job: 'x', status: 'missing', tag: 'hr' }))).toBe(4);
-    // Tab and sort are deliberately not part of the count.
-    expect(select({ tab: 'missing', sort: 'name' }).activeFilters).toBe(0);
+    // Priority filter and sort are deliberately not part of the count.
+    expect(select({ tab: 'nanti', sort: 'name' }).activeFilters).toBe(0);
   });
 });
 
@@ -274,15 +278,15 @@ describe('empty states', () => {
     expect(noFilterMatch.isEmpty).toBe(true);
     expect(noFilterMatch.emptyKind).toBe('filter');
     expect(noFilterMatch.rows).toEqual([]);
-    expect(noFilterMatch.tabCounts).toEqual({ all: 0, verified: 0, missing: 0 });
+    expect(noFilterMatch.tabCounts).toEqual({ all: 0, urgent: 0, penting: 0, biasa: 0, nanti: 0 });
     expect(noFilterMatch.activeFilters).toBe(1);
 
     // Non-matching dropdown is a filter-empty state too.
     const jobMismatch = select({ filters: filters({ job: 'Anggaran 2027', tag: 'hr' }) });
     expect(jobMismatch.emptyKind).toBe('filter');
 
-    // Active tab hides everything while base has data → filter state (with reset offered).
-    const hiddenByTab = select({ filters: filters({ status: 'missing' }), tab: 'verified' });
+    // Active priority filter hides everything while base has data → filter state (with reset offered).
+    const hiddenByTab = select({ filters: filters({ status: 'missing' }), tab: 'biasa' });
     expect(hiddenByTab.isEmpty).toBe(true);
     expect(hiddenByTab.emptyKind).toBe('filter');
   });
@@ -351,14 +355,14 @@ describe('readiness thresholds and summary details', () => {
     expect(empty.kpis).toEqual([
       { label: 'Total Spreadsheet', value: 0 }, { label: 'File Lokal', value: 0 }, { label: 'Link Online', value: 0 },
     ]);
-    expect(tabCountsOf([])).toEqual({ all: 0, verified: 0, missing: 0 });
+    expect(tabCountsOf([])).toEqual({ all: 0, urgent: 0, penting: 0, biasa: 0, nanti: 0 });
   });
 
   it('kpisFor handles unchecked local files explicitly and counts cloud families', () => {
     const withUnchecked: SpreadsheetItem[] = FIXTURE.map((it) => (it.id === 3 ? { ...it, locationStatus: 'unchecked' as const } : it));
     const summary = summarize('all', withUnchecked, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ healthy: 8, missing: 2, unchecked: 1 });
-    expect(tabCountsOf(withUnchecked)).toEqual({ all: 11, verified: 8, missing: 2 });
+    expect(tabCountsOf(withUnchecked)).toEqual({ all: 11, urgent: 1, penting: 2, biasa: 6, nanti: 2 });
     const links = withUnchecked.filter((it) => it.sourceType === 'link');
     expect(kpisFor('link', links, { healthy: 4, missing: 0, unchecked: 0 }))
       .toEqual([{ label: 'Total Link', value: 4 }, { label: 'Google Sheets', value: 3 }, { label: 'Link Lainnya', value: 1 }]);

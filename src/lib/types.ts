@@ -2,7 +2,7 @@ import type { TodoItem } from './todos';
 export type { TodoItem };
 
 export type ViewId = 'all' | 'link' | 'cloud' | 'frequent';
-export type TabId = 'all' | 'verified' | 'missing';
+export type TabId = 'all' | Priority;
 export type SortId = 'last_opened' | 'name' | 'job' | 'created';
 export type LocationType = 'local' | 'link';
 export type LocationStatus = 'ok' | 'link' | 'unchecked' | 'missing';

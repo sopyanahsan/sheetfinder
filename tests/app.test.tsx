@@ -305,9 +305,11 @@ describe('App — initial load and views', () => {
     expect(screen.queryByRole('button', { name: 'Lokal' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Perlu Dicek' })).toBeNull();
 
-    expect(screen.getByRole('tab', { name: 'Semua · 11' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Terverifikasi · 9' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'File Hilang · 2' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Filter prioritas file' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filter prioritas Urgent (1)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Filter prioritas Penting (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filter prioritas B aja (6)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filter prioritas Ntar lagi (2)' })).toBeInTheDocument();
     expect(document.querySelectorAll('.card.is-selected')).toHaveLength(1);
     expect(document.querySelector('.card.is-selected')).toHaveAttribute('data-id', '1');
     expect(screen.getByText('11 item')).toBeInTheDocument();
@@ -386,15 +388,16 @@ describe('App — filters, tabs and empty state', () => {
     const search = screen.getByLabelText('Cari spreadsheet');
     await user.type(search, 'hr');
     // Wait for the 150 ms debounce.
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Semua · 3' })).toBeInTheDocument());
-    expect(screen.getByRole('tab', { name: 'Terverifikasi · 2' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'File Hilang · 1' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Filter prioritas B aja (2)' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Filter prioritas Ntar lagi (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filter prioritas Urgent (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filter prioritas Penting (0)' })).toBeInTheDocument();
     expect(document.querySelectorAll('.card')).toHaveLength(3);
     expect(screen.getByLabelText('1 filter aktif')).toHaveTextContent('1');
 
-    await user.click(screen.getByRole('tab', { name: /File Hilang/ }));
+    await user.click(screen.getByRole('button', { name: /Filter prioritas Ntar lagi/ }));
     expect(document.querySelectorAll('.card')).toHaveLength(1);
-    expect(screen.getByRole('tab', { name: 'File Hilang · 1' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Filter prioritas Ntar lagi (1)' })).toHaveAttribute('aria-pressed', 'true');
 
     await user.clear(search);
     await user.type(search, 'zzz-tidak-ada');
@@ -415,13 +418,16 @@ describe('App — filters, tabs and empty state', () => {
     expect(document.querySelectorAll('.card')).toHaveLength(2);
     expect(screen.getByRole('combobox', { name: 'Filter status' })).toHaveTextContent('File hilang');
     expect(screen.getByLabelText('1 filter aktif')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Terverifikasi · 0' })).toBeInTheDocument();
+    // Both missing entries are Ntar lagi in the fixture, so B aja is empty under this status filter.
+    expect(screen.getByRole('button', { name: 'Filter prioritas B aja (0)' })).toBeInTheDocument();
 
-    // Empty state shows when the tab hides all rows.
-    await user.click(screen.getByRole('tab', { name: /Terverifikasi/ }));
+    // Empty state shows when the priority badge filter hides all rows.
+    await user.click(screen.getByRole('button', { name: /Filter prioritas B aja/ }));
     expect(await screen.findByText('Tidak ada spreadsheet yang cocok')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /Semua/ }));
+    // Clicking the active badge again clears the priority filter.
+    await user.click(screen.getByRole('button', { name: /Filter prioritas B aja/ }));
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(2));
     await pickFilter(user, 'Filter status', 'Semua status');
     await pickFilter(user, 'Filter pekerjaan', 'Manajemen Stok');
     expect(screen.getByRole('combobox', { name: 'Filter pekerjaan' })).toHaveTextContent('Manajemen Stok');
@@ -505,7 +511,7 @@ describe('App — entry actions and mutation flows', () => {
       location_type: 'link',
       location: 'https://docs.google.com/spreadsheets/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ2027/edit',
       tags: ['anggaran', '2027'],
-      priority: 'biasa',
+      priority: 'penting',
       todos: [
         { id: 'legacy-2', text: 'Dibagikan ke tim finance lewat Google Sheets.', done: true },
         { id: expect.any(String), text: 'Cek rumus Q4', done: false },

@@ -1,10 +1,14 @@
 import { Download, Grid2x2, List, RefreshCw } from 'lucide-react';
-import { TABS } from '../lib/constants';
+import { Badge } from '@/components/ui/badge';
+import { PRIORITY_LEVELS } from '../lib/constants';
 import type { EmptyKind, TabCounts } from '../lib/selectors';
-import type { LayoutMode, SpreadsheetItem, TabId, ViewId } from '../lib/types';
+import type { LayoutMode, Priority, SpreadsheetItem, TabId, ViewId } from '../lib/types';
 import { GridCard } from './GridCard';
 import { ListRow } from './ListRow';
 import { EmptyState, PanelSkeleton } from './EmptyState';
+
+const priorityVariant = (priority: Priority) =>
+  priority === 'urgent' ? 'destructive' : priority === 'biasa' ? 'secondary' : 'outline';
 
 export interface ListPanelProps {
   title: string;
@@ -49,35 +53,41 @@ export function ListPanel(props: ListPanelProps) {
 
   const showSkeleton = loading;
   const showEmpty = !loading && emptyKind !== null;
-  const tabCount = (id: TabId): number => (id === 'all' ? tabCounts.all : id === 'verified' ? tabCounts.verified : tabCounts.missing);
 
   return (
     <section className="panel" aria-label={`Daftar ${title}`} aria-busy={showSkeleton}>
-      {/* Top row: title + count on the left, notch tabs centered (hanging from the panel edge), tools on the right */}
+      {/* Top row: title + count on the left, priority badge filters centered, tools on the right */}
       <div className="panel-top">
         <div className="panel-head">
           <h2 className="panel-title" title={title}>{title}</h2>
           <span className="panel-count" aria-live="polite" data-count={rows.length}>{rows.length} item</span>
         </div>
 
-        <div className="notch" role="tablist" aria-label="Filter status lokasi">
+        <div className="notch" role="group" aria-label="Filter prioritas file">
           <span className="notch-ear is-left" aria-hidden="true" />
           <span className="notch-ear is-right" aria-hidden="true" />
-          {TABS.map((t) => {
-            const active = tab === t.id;
+          {PRIORITY_LEVELS.map(({ id, label }) => {
+            const active = tab === id;
+            const count = tabCounts[id];
             return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`notch-tab${active ? ' is-active' : ''}`}
-                style={{ width: t.width }}
-                data-tab={t.id}
-                onClick={() => onTab(t.id)}
+              <Badge
+                key={id}
+                asChild
+                variant={priorityVariant(id)}
+                className={`priority-badge priority-pick priority-filter is-${id} is-dark${active ? ' is-active' : ''}`}
+                data-priority={id}
               >
-                {t.label} · {tabCount(t.id)}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`Filter prioritas ${label} (${count})`}
+                  title={active ? `Tampilkan semua file — filter ${label} aktif` : `Tampilkan file dengan prioritas ${label}`}
+                  onClick={() => onTab(active ? 'all' : id)}
+                >
+                  {label}
+                  <span className="priority-filter-count" aria-hidden="true">{count}</span>
+                </button>
+              </Badge>
             );
           })}
         </div>
@@ -124,7 +134,7 @@ export function ListPanel(props: ListPanelProps) {
             onClick={onReset}
             disabled={!canReset}
             aria-label="Reset filter"
-            title="Reset filter, tab, dan urutan ke default"
+            title="Reset filter, prioritas, dan urutan ke default"
           >
             <RefreshCw size={14} strokeWidth={1.7} aria-hidden="true" />
           </button>

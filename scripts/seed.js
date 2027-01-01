@@ -86,6 +86,7 @@ for (const e of DATA) {
 const rows = DATA.map((e) => ({
   name: e.name,
   job: e.job,
+  priority: e.priority ?? 'biasa',
   sourceType: e.kind,
   locationPath: e.location,
   driveFileId: e.kind === 'link' ? extractDriveFileId(e.location) : null,

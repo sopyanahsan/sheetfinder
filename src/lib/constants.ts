@@ -97,13 +97,6 @@ export function viewTitle(view: ViewId): string {
   return NAV_VIEWS.find((v) => v.id === view)?.title ?? 'Semua Spreadsheet';
 }
 
-export const TABS: { id: TabId; label: string; width: number }[] = [
-  { id: 'all', label: 'Semua', width: 84 },
-  { id: 'verified', label: 'Terverifikasi', width: 118 },
-  { id: 'missing', label: 'File Hilang', width: 104 },
-];
-
-/** Default notch tab per view (every top-level view opens on "Semua"). */
 export function defaultTabFor(_view: ViewId): TabId {
   return 'all';
 }
