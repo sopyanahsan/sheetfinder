@@ -162,6 +162,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         driveFileId: null,
         tags: (input.tags as string[]) ?? [],
         todos: (input.todos as SpreadsheetItem['todos']) ?? [],
+        priority: (input.priority as SpreadsheetItem['priority']) ?? 'normal',
         fileExt: isLink ? 'link' : 'xlsx',
         locationStatus: isLink ? 'link' : 'ok',
         completeness: 5,
@@ -185,6 +186,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         locationPath: String(input.locationPath ?? input.location),
         tags: (input.tags as string[]) ?? [],
         todos: (input.todos as SpreadsheetItem['todos']) ?? prev.todos,
+        priority: (input.priority as SpreadsheetItem['priority']) ?? prev.priority,
         updatedAt: new Date().toISOString(),
       };
       backend.items = backend.items.map((it) => (it.id === id ? updated : it));
@@ -494,7 +496,7 @@ describe('App — entry actions and mutation flows', () => {
 
     await user.click(within(dialog).getByLabelText('Tandai selesai: Dibagikan ke tim finance lewat Google Sheets.'));
     await user.type(within(dialog).getByLabelText('Tambah todo'), 'Cek rumus Q4{Enter}');
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan Todolist' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }));
 
     await waitFor(() => expect(backend.calls.update).toHaveLength(1));
     expect(backend.calls.update[0]).toMatchObject([2, {
@@ -503,12 +505,13 @@ describe('App — entry actions and mutation flows', () => {
       location_type: 'link',
       location: 'https://docs.google.com/spreadsheets/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ2027/edit',
       tags: ['anggaran', '2027'],
+      priority: 'normal',
       todos: [
         { id: 'legacy-2', text: 'Dibagikan ke tim finance lewat Google Sheets.', done: true },
         { id: expect.any(String), text: 'Cek rumus Q4', done: false },
       ],
     }]);
-    expect(await screen.findByText('Todolist disimpan')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan disimpan')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Anggaran Operasional 2027' })).toBeNull();
     expect(document.querySelector('.card[data-id="2"] .pips-count')?.textContent).toBe('5/5');
   });

@@ -139,6 +139,24 @@ describe('GridCard & ListRow preview entries', () => {
     expect(c2.querySelector('.row-opens')?.textContent).toBe('Belum dibuka');
     expect(c2.querySelector('.row')).toHaveClass('is-missing');
   });
+
+  it('shows the Urgent badge on urgent cards and rows only', () => {
+    const normal = byId(1);
+    const urgent = { ...normal, priority: 'urgent' as const };
+    const { container, rerender } = render(<GridCard {...entryProps(normal)} />);
+    expect(container.querySelector('.card .priority-badge')).toBeNull();
+    rerender(<GridCard {...entryProps(urgent)} />);
+    const badge = container.querySelector('.card .priority-badge');
+    expect(badge).toHaveTextContent('Urgent');
+    expect(badge).toHaveClass('is-urgent');
+    expect(badge).toHaveAttribute('data-priority', 'urgent');
+    expect(container.querySelector('.card-title-line .card-priority')).toBe(badge);
+
+    const { container: rowWrap } = render(<ListRow {...entryProps(urgent)} />);
+    expect(rowWrap.querySelector('.row .priority-badge')).toHaveTextContent('Urgent');
+    const { container: normalRow } = render(<ListRow {...entryProps(normal)} />);
+    expect(normalRow.querySelector('.row .priority-badge')).toBeNull();
+  });
 });
 
 describe('EmptyState & skeleton', () => {
@@ -407,12 +425,45 @@ describe('SpreadsheetModal', () => {
       location_type: 'link',
       location: 'https://example.com/sheet',
       tags: ['anggaran', 'q1'],
+      priority: 'normal',
       todos: [
         { id: expect.any(String), text: 'Cek angka', done: true },
         { id: expect.any(String), text: 'Kirim laporan final', done: false },
       ],
     });
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved, 'add'));
+  });
+
+  it('lets the add form mark the file as Urgent and sends the priority', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const saved = { ...byId(1), name: 'Penting', priority: 'urgent' as const };
+    api.createSpreadsheet.mockResolvedValue(saved);
+
+    render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
+    const urgentBtn = screen.getByRole('button', { name: 'Urgent' });
+    const normalBtn = screen.getByRole('button', { name: 'Biasa' });
+    expect(normalBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(urgentBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(urgentBtn);
+    expect(urgentBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(urgentBtn).toHaveClass('is-active');
+
+    await user.type(screen.getByLabelText('Nama spreadsheet'), 'Penting');
+    await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
+    await user.type(screen.getByLabelText('Link spreadsheet'), 'https://example.com/penting');
+    await user.click(screen.getByRole('button', { name: 'Simpan Spreadsheet' }));
+    await waitFor(() => expect(api.createSpreadsheet).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Penting', priority: 'urgent',
+    })));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved, 'add'));
+  });
+
+  it('prefills the priority toggle when editing an urgent entry', () => {
+    const item = { ...byId(1), priority: 'urgent' as const };
+    render(<SpreadsheetModal mode="edit" item={item} jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('turns a duplicate-location 409 into an inline confirmation and retries with allow_duplicate', async () => {
@@ -514,6 +565,7 @@ describe('SpreadsheetModal', () => {
       location: item.locationPath,
       tags: item.tags,
       todos: item.todos,
+      priority: 'normal',
     })));
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_duplicate');
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_missing');
@@ -923,7 +975,7 @@ describe('TodoDetailModal — popup todolist', () => {
     expect(within(dialog).getByLabelText('Tipe Google Sheets')).toBeInTheDocument();
     expect(within(dialog).getByText('Todolist')).toBeInTheDocument();
     expect(within(dialog).getByText('0/1 selesai')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Simpan Todolist' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeDisabled();
 
     await user.click(within(dialog).getByRole('button', { name: 'Buka link' }));
     expect(onOpenLink).toHaveBeenCalledWith(item);
@@ -941,7 +993,7 @@ describe('TodoDetailModal — popup todolist', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Hapus todo: Cek ulang angka' }));
     expect(within(dialog).getByText('1/1 selesai')).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan Todolist' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }));
     await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(item.id, {
       name: item.name,
       job: item.job,
@@ -949,7 +1001,34 @@ describe('TodoDetailModal — popup todolist', () => {
       location: item.locationPath,
       tags: item.tags,
       todos: [{ id: item.todos[0].id, text: 'Bagikan ke finance', done: true }],
+      priority: 'normal',
     }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
+  });
+
+  it('marks an urgent file as Biasa from the detail popup and saves the priority', async () => {
+    const user = userEvent.setup();
+    const item = { ...byId(2), priority: 'urgent' as const };
+    const updated = { ...item, priority: 'normal' as const };
+    api.updateSpreadsheet.mockResolvedValue(updated);
+    const onSaved = vi.fn();
+    render(<TodoDetailModal item={item} onClose={vi.fn()} onSaved={onSaved} />);
+
+    const dialog = screen.getByRole('dialog', { name: item.name });
+    expect(dialog.querySelectorAll('.priority-badge[data-priority="urgent"]')).toHaveLength(2);
+    expect(within(dialog).getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeDisabled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Biasa' }));
+    expect(within(dialog).getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.querySelectorAll('.priority-badge[data-priority="urgent"]')).toHaveLength(0);
+    expect(dialog.querySelector('.priority-badge[data-priority="normal"]')).toHaveTextContent('Biasa');
+    expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeEnabled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }));
+    await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(item.id, expect.objectContaining({
+      priority: 'normal', todos: item.todos,
+    })));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
   });
 
@@ -960,7 +1039,7 @@ describe('TodoDetailModal — popup todolist', () => {
     render(<TodoDetailModal item={item} onClose={vi.fn()} onSaved={vi.fn()} />);
     const dialog = screen.getByRole('dialog', { name: item.name });
     await user.type(within(dialog).getByLabelText('Tambah todo'), 'Todo baru{Enter}');
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan Todolist' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Teks todolist wajib diisi.');
     expect(screen.getByRole('dialog', { name: item.name })).toBeInTheDocument();
   });

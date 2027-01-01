@@ -3,7 +3,7 @@ import { formatDateTime, relTime } from '../lib/format';
 import type { SpreadsheetItem } from '../lib/types';
 import { fitTags, shortLocation } from '../lib/selectors';
 import { CompletenessPips } from './widgets/CompletenessPips';
-import { EntryActions, SourceBadge, StatusBadge } from './atoms';
+import { EntryActions, PriorityBadge, SourceBadge, StatusBadge } from './atoms';
 
 export interface EntryProps {
   item: SpreadsheetItem;
@@ -57,7 +57,10 @@ export function GridCard({ item, selected, opening, now, onSelect, onDetail, onO
       }}
     >
       <span className="card-ext"><SourceBadge item={item} size={34} /></span>
-      <h3 className="card-name" title={item.name}>{item.name}</h3>
+      <div className="card-title-line">
+        <h3 className="card-name" title={item.name}>{item.name}</h3>
+        {item.priority === 'urgent' && <PriorityBadge priority="urgent" className="card-priority" />}
+      </div>
       <div className="card-job" title={item.job}>{item.job}</div>
       <StatusBadge status={item.locationStatus} size={9} height={20} className="card-status" />
 

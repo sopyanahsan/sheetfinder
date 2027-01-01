@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, CircleAlert, Link2, LoaderCircle, AlertTriangle, X } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Flame, Link2, LoaderCircle, AlertTriangle, X } from 'lucide-react';
 import { ApiError, createSpreadsheet, updateSpreadsheet } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useEscape, useFocusTrap } from '../lib/hooks';
@@ -95,7 +95,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
   const dirty = useMemo(() => {
     const a = initialValues;
     const sameBase = values.name === a.name && values.job === a.job && values.location_type === a.location_type
-      && values.location === a.location;
+      && values.location === a.location && values.priority === a.priority;
     const sameTags = tags.length === initialTags.length && tags.every((t, i) => t === initialTags[i]);
     const sameTodos = values.todos.length === a.todos.length && values.todos.every((t, i) => (
       t.id === a.todos[i].id && t.text === a.todos[i].text && t.done === a.todos[i].done
@@ -274,6 +274,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
       location: values.location.trim(),
       tags: finalTags,
       todos: cleanTodos(values.todos),
+      priority: values.priority,
       ...(allowDup ? { allow_duplicate: true } : {}),
       ...(allowMissing ? { allow_missing: true } : {}),
     };
@@ -355,7 +356,7 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
         tabIndex={-1}
       >
         <h2 className="modal-title" id={titleId}>{isEdit ? 'Edit Spreadsheet' : 'Tambah Spreadsheet'}</h2>
-        <p className="modal-subtitle">Catat link spreadsheet (Google Drive / cloud publik) untuk pekerjaan ini.</p>
+        <p className="modal-subtitle">Catat link spreadsheet dan tandai prioritas pekerjaan ini.</p>
         <button type="button" className="modal-close" onClick={requestClose} aria-label="Tutup formulir" title="Tutup (Esc)">
           <X size={15} strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -455,14 +456,37 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
             </div>
           </div>
 
+          {/* Prioritas file: urgent untuk pekerjaan penting, atau biasa */}
+          <span className="field-label" id="sf-priority-label" style={{ top: 292 }}>Prioritas file</span>
+          <span className="field-helper" style={{ top: 293 }}>Urgent untuk pekerjaan penting</span>
+          <div className="type-toggle priority-toggle" role="group" aria-labelledby="sf-priority-label" style={{ top: 310 }}>
+            <button
+              type="button"
+              className={`type-btn priority-btn is-urgent${values.priority === 'urgent' ? ' is-active' : ''}`}
+              aria-pressed={values.priority === 'urgent'}
+              onClick={() => setField('priority', 'urgent')}
+            >
+              <Flame size={13} strokeWidth={2} aria-hidden="true" />
+              Urgent
+            </button>
+            <button
+              type="button"
+              className={`type-btn priority-btn is-normal${values.priority === 'normal' ? ' is-active' : ''}`}
+              aria-pressed={values.priority === 'normal'}
+              onClick={() => setField('priority', 'normal')}
+            >
+              Biasa
+            </button>
+          </div>
+
           {/* URL */}
-          <label className="field-label" htmlFor={locId} style={{ top: 292 }}>Link spreadsheet</label>
-          <span className="field-helper" style={{ top: 293 }}>URL publik (http/https)</span>
+          <label className="field-label" htmlFor={locId} style={{ top: 362 }}>Link spreadsheet</label>
+          <span className="field-helper" style={{ top: 363 }}>URL publik (http/https)</span>
           <input
             ref={locationRef}
             id={locId}
             className={`field-input is-mono${errors.location ? ' has-error' : ''}`}
-            style={{ top: 310 }}
+            style={{ top: 380 }}
             type="text"
             value={values.location}
             spellCheck={false}
@@ -477,14 +501,14 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
               setMissingOk(false);
             }}
           />
-          {errors.location && <p className="field-error" id="sf-location-err" style={{ top: 351 }}>{errors.location}</p>}
+          {errors.location && <p className="field-error" id="sf-location-err" style={{ top: 421 }}>{errors.location}</p>}
 
           {/* Tag */}
-          <label className="field-label" htmlFor="sf-tags" style={{ top: 362 }}>Tag</label>
-          <span className="field-helper" style={{ top: 363 }}>Pisahkan dengan koma</span>
+          <label className="field-label" htmlFor="sf-tags" style={{ top: 432 }}>Tag</label>
+          <span className="field-helper" style={{ top: 433 }}>Pisahkan dengan koma</span>
           <div
             className={`field-input tag-input${errors.tags ? ' has-error' : ''}`}
-            style={{ top: 380 }}
+            style={{ top: 450 }}
             onClick={() => tagInputRef.current?.focus()}
           >
             {tags.map((tag) => (
@@ -527,11 +551,11 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
               }}
             />
           </div>
-          {errors.tags && <p className="field-error" id="sf-tags-err" style={{ top: 421 }}>{errors.tags}</p>}
+          {errors.tags && <p className="field-error" id="sf-tags-err" style={{ top: 491 }}>{errors.tags}</p>}
 
           {/* Todolist */}
-          <label className="field-label" htmlFor="sf-todo-add" style={{ top: 432 }}>Todolist</label>
-          <span className="field-helper" style={{ top: 433 }}>Opsional · checklist</span>
+          <label className="field-label" htmlFor="sf-todo-add" style={{ top: 502 }}>Todolist</label>
+          <span className="field-helper" style={{ top: 503 }}>Opsional · checklist</span>
           <div className="modal-todo">
             <TodoListEditor
               todos={values.todos}

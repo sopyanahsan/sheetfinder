@@ -7,6 +7,7 @@ export type SortId = 'last_opened' | 'name' | 'job' | 'created';
 export type LocationType = 'local' | 'link';
 export type LocationStatus = 'ok' | 'link' | 'unchecked' | 'missing';
 export type LayoutMode = 'grid' | 'list';
+export type Priority = 'urgent' | 'normal';
 export type ToastKind = 'success' | 'error' | 'info';
 export type DrawerSection = 'activity' | 'data' | 'about';
 
@@ -21,6 +22,7 @@ export interface SpreadsheetItem {
   driveFileId: string | null;
   tags: string[];
   todos: TodoItem[];
+  priority: Priority;
   locationStatus: LocationStatus;
   fileExt: string;
   completeness: number;
@@ -84,6 +86,7 @@ export interface SpreadsheetInput {
   locationPath: string;
   tags: string[];
   todos: TodoItem[];
+  priority: Priority;
   allowDuplicate?: boolean;
   allowMissing?: boolean;
 }
@@ -96,6 +99,7 @@ export interface DraftInput {
   location: string;
   tags: string[];
   todos: TodoItem[];
+  priority: Priority;
   allow_duplicate?: boolean;
   allow_missing?: boolean;
 }

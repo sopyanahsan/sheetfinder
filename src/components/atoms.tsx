@@ -1,9 +1,10 @@
 import type { CSSProperties, MouseEvent } from 'react';
-import { ArrowUpRight, Copy, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Copy, Flame, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { extStyle, STATUS } from '../lib/constants';
 import { statusBadgeWidth } from '../lib/format';
 import { detectLinkKind, linkKindLabel } from '../lib/link';
-import type { LocationStatus, SpreadsheetItem } from '../lib/types';
+import type { LocationStatus, Priority, SpreadsheetItem } from '../lib/types';
 import { LinkKindIcon } from './LinkKindIcon';
 
 export function stop(e: MouseEvent): void {
@@ -50,6 +51,29 @@ export function SourceBadge({
     >
       <LinkKindIcon kind={kind} />
     </span>
+  );
+}
+
+export function PriorityBadge({
+  priority,
+  dark = false,
+  className,
+}: {
+  priority: Priority;
+  dark?: boolean;
+  className?: string;
+}) {
+  const urgent = priority === 'urgent';
+  return (
+    <Badge
+      variant="outline"
+      className={`priority-badge ${urgent ? 'is-urgent' : 'is-normal'}${dark ? ' is-dark' : ''}${className ? ` ${className}` : ''}`}
+      title={urgent ? 'Urgent — pekerjaan penting' : 'Pekerjaan biasa'}
+      data-priority={priority}
+    >
+      {urgent && <Flame size={10} strokeWidth={2.4} aria-hidden="true" />}
+      {urgent ? 'Urgent' : 'Biasa'}
+    </Badge>
   );
 }
 

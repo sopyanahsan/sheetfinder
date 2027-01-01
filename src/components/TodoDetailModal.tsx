@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Check, CircleAlert, LoaderCircle, X } from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, Flame, LoaderCircle, X } from 'lucide-react';
 import { ApiError, updateSpreadsheet } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useEscape, useFocusTrap } from '../lib/hooks';
 import { shortLocation } from '../lib/selectors';
 import { cleanTodos } from '../lib/validation';
 import { linkKindLabel, detectLinkKind } from '../lib/link';
-import type { SpreadsheetItem, TodoItem } from '../lib/types';
+import type { Priority, SpreadsheetItem, TodoItem } from '../lib/types';
 import { ConfirmDiscardModal } from './ConfirmDiscardModal';
 import { TodoListEditor } from './TodoListEditor';
-import { SourceBadge, StatusBadge } from './atoms';
+import { PriorityBadge, SourceBadge, StatusBadge } from './atoms';
 
 export interface TodoDetailModalProps {
   item: SpreadsheetItem;
@@ -25,7 +25,9 @@ export interface TodoDetailModalProps {
  */
 export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDetailModalProps) {
   const initialTodos = useMemo(() => item.todos.map((t) => ({ ...t })), [item.todos]);
+  const initialPriority = item.priority ?? 'normal';
   const [todos, setTodos] = useState<TodoItem[]>(initialTodos);
+  const [priority, setPriority] = useState<Priority>(initialPriority);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -37,13 +39,14 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
 
   useFocusTrap(dialogRef, !confirmClose, addRef);
   const cleaned = useMemo(() => cleanTodos(todos), [todos]);
-  const dirty = useMemo(() => {
+  const todosDirty = useMemo(() => {
     if (cleaned.length !== initialTodos.length) return true;
     return cleaned.some((t, i) => {
       const prev = initialTodos[i];
       return !prev || t.id !== prev.id || t.text !== prev.text || t.done !== prev.done;
     });
   }, [cleaned, initialTodos]);
+  const dirty = todosDirty || priority !== initialPriority;
 
   useEscape(!confirmClose, () => {
     if (savingRef.current) return;
@@ -76,10 +79,11 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
         location: item.locationPath,
         tags: item.tags,
         todos: cleaned,
+        priority,
       });
       onSaved(saved);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan todolist. Coba lagi.');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan perubahan. Coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -111,7 +115,10 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
             <h2 className="detail-title" id={titleId} title={item.name}>{item.name}</h2>
             <p className="detail-sub" title={item.job}>{item.job}</p>
           </div>
-          <StatusBadge status={item.locationStatus} size={9} height={20} />
+          <div className="detail-head-badges">
+            <StatusBadge status={item.locationStatus} size={9} height={20} />
+            {priority === 'urgent' && <PriorityBadge priority="urgent" dark />}
+          </div>
         </div>
 
         <div className="detail-link-row">
@@ -141,6 +148,41 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
         )}
 
         <form className="detail-todo-form" onSubmit={save} noValidate autoComplete="off">
+          <div className="detail-priority">
+            <div className="detail-priority-head">
+              <span className="detail-section-label" id="sf-detail-priority-label">Prioritas pekerjaan</span>
+              <PriorityBadge priority={priority} dark />
+            </div>
+            <p className="detail-priority-hint">Tandai Urgent untuk pekerjaan penting, atau Biasa bila sudah tidak mendesak.</p>
+            <div className="priority-toggle is-detail" role="group" aria-labelledby="sf-detail-priority-label">
+              <button
+                type="button"
+                className={`type-btn priority-btn is-urgent${priority === 'urgent' ? ' is-active' : ''}`}
+                aria-pressed={priority === 'urgent'}
+                onClick={() => {
+                  setPriority('urgent');
+                  setError(null);
+                }}
+                disabled={saving}
+              >
+                <Flame size={13} strokeWidth={2} aria-hidden="true" />
+                Urgent
+              </button>
+              <button
+                type="button"
+                className={`type-btn priority-btn is-normal${priority === 'normal' ? ' is-active' : ''}`}
+                aria-pressed={priority === 'normal'}
+                onClick={() => {
+                  setPriority('normal');
+                  setError(null);
+                }}
+                disabled={saving}
+              >
+                Biasa
+              </button>
+            </div>
+          </div>
+
           <div className="detail-todo-head">
             <label className="detail-section-label" htmlFor="sf-detail-todo-add">Todolist</label>
             <span className="detail-todo-count" aria-live="polite">
@@ -175,7 +217,7 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
               ) : (
                 <Check size={14} strokeWidth={2.4} aria-hidden="true" />
               )}
-              {saving ? 'Menyimpan…' : 'Simpan Todolist'}
+              {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
             </button>
           </div>
         </form>

@@ -18,6 +18,7 @@ export function buildBackup(items, { now = () => new Date(), jobs = [] } = {}) {
       location_path: it.locationPath,
       tags: it.tags,
       todos: it.todos,
+      priority: it.priority ?? 'normal',
       open_count: it.openCount,
       last_opened_at: it.lastOpenedAt,
       created_at: it.createdAt,

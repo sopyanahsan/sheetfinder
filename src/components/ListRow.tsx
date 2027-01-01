@@ -3,7 +3,7 @@ import { STATUS } from '../lib/constants';
 import { formatDateTime, relTime, statusBadgeWidth } from '../lib/format';
 import { fitTags, shortLocation } from '../lib/selectors';
 import { CompletenessPips } from './widgets/CompletenessPips';
-import { EntryActions, SourceBadge, StatusBadge, stop } from './atoms';
+import { EntryActions, PriorityBadge, SourceBadge, StatusBadge, stop } from './atoms';
 import type { EntryProps } from './GridCard';
 
 const tagWidth = (tag: string): number => Math.max(28, Math.round(tag.length * 5.0 + 14));
@@ -40,7 +40,10 @@ export function ListRow({ item, selected, opening, now, onSelect, onDetail, onOp
       <span className="row-ext"><SourceBadge item={item} size={34} /></span>
 
       <div className="row-main">
-        <h3 className="row-name" title={item.name}>{item.name}</h3>
+        <div className="row-title-line">
+          <h3 className="row-name" title={item.name}>{item.name}</h3>
+          {item.priority === 'urgent' && <PriorityBadge priority="urgent" className="row-priority" />}
+        </div>
         <div className="row-job" title={item.job}>{item.job}</div>
       </div>
 

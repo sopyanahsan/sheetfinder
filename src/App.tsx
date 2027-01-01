@@ -293,7 +293,7 @@ export default function App() {
   const handleTodoSaved = useCallback((saved: SpreadsheetItem) => {
     setDetailId(null);
     setItems((prev) => prev.map((it) => (it.id === saved.id ? saved : it)));
-    showToast('success', 'Todolist disimpan');
+    showToast('success', 'Perubahan disimpan');
     void reload();
   }, [reload, showToast]);
 

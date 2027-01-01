@@ -25,6 +25,7 @@ interface ApiItem {
   openCount: number;
   lastOpenedAt: string | null;
   locationStatus: string;
+  priority: 'urgent' | 'normal';
   todos: Array<{ id: string; text: string; done: boolean }>;
 }
 
@@ -560,7 +561,7 @@ test.describe('SheetFinder', () => {
     const popup = page.getByRole('dialog', { name: 'E2E Todo Popup' });
     await expect(popup).toBeVisible();
     await expect(popup.getByLabel('Teks todo 1')).toHaveValue('Todo awal');
-    await expect(popup.getByRole('button', { name: 'Simpan Todolist' })).toBeDisabled();
+    await expect(popup.getByRole('button', { name: 'Simpan Perubahan' })).toBeDisabled();
     await expect(popup.getByText('0/1 selesai')).toBeVisible();
     await expect(popup.getByRole('button', { name: 'Buka link' })).toBeVisible();
 
@@ -578,9 +579,9 @@ test.describe('SheetFinder', () => {
     await popup.getByRole('button', { name: 'Tambahkan todo' }).click();
     await expect(popup.getByText('1/2 selesai')).toBeVisible();
 
-    await popup.getByRole('button', { name: 'Simpan Todolist' }).click();
+    await popup.getByRole('button', { name: 'Simpan Perubahan' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.locator('.toast-text')).toHaveText('Todolist disimpan');
+    await expect(page.locator('.toast-text')).toHaveText('Perubahan disimpan');
 
     const saved = (await listItems(request)).find((it) => it.name === 'E2E Todo Popup');
     expect(saved?.todos.map((t) => [t.text, t.done])).toEqual([
@@ -596,6 +597,45 @@ test.describe('SheetFinder', () => {
     await expect(reopened.getByLabel('Teks todo 2')).toHaveValue('Todo ketiga');
     await reopened.getByRole('button', { name: 'Tutup', exact: true }).click();
     await expect(reopened).toHaveCount(0);
+  });
+
+  test('badge urgent: tandai file penting di formulir tambah lalu ubah ke Biasa dari popup detail', async ({ page, request }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    await page.getByRole('button', { name: 'Tambah spreadsheet' }).click();
+    const add = page.getByRole('dialog', { name: 'Tambah Spreadsheet' });
+    await add.getByLabel('Nama spreadsheet').fill('E2E Prioritas');
+    await add.getByLabel('Pekerjaan / proyek').fill('Anggaran 2027');
+    await add.getByLabel('Link spreadsheet').fill('https://example.com/e2e-prioritas');
+    await expect(add.getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'true');
+    await add.getByRole('button', { name: 'Urgent' }).click();
+    await expect(add.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
+    await add.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    const card = page.locator('.card', { hasText: 'E2E Prioritas' });
+    await expect(card.locator('.priority-badge')).toHaveText('Urgent');
+    await expect(card.locator('.priority-badge')).toHaveAttribute('data-priority', 'urgent');
+    let saved = (await listItems(request)).find((it) => it.name === 'E2E Prioritas');
+    expect(saved?.priority).toBe('urgent');
+
+    // Popup detail: tandai sudah tidak urgent (Biasa) lalu simpan.
+    await card.click();
+    const popup = page.getByRole('dialog', { name: 'E2E Prioritas' });
+    await expect(popup).toBeVisible();
+    await expect(popup.locator('.priority-badge[data-priority="urgent"]')).toHaveCount(2);
+    await expect(popup.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
+    await popup.getByRole('button', { name: 'Biasa' }).click();
+    await expect(popup.getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(popup.locator('.priority-badge[data-priority="urgent"]')).toHaveCount(0);
+    await expect(popup.locator('.priority-badge[data-priority="normal"]')).toHaveText('Biasa');
+    await popup.getByRole('button', { name: 'Simpan Perubahan' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.toast-text')).toHaveText('Perubahan disimpan');
+    await expect(card.locator('.priority-badge')).toHaveCount(0);
+    saved = (await listItems(request)).find((it) => it.name === 'E2E Prioritas');
+    expect(saved?.priority).toBe('normal');
   });
 
   test('Perbaiki membuka mode edit dengan fokus di link', async ({ page }) => {

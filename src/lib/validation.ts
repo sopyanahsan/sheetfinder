@@ -1,7 +1,7 @@
 // Client-side form validation mirroring server/validate.js. The server remains the source of truth.
 // Link rules (Google Drive / OneDrive shape checks) are shared with the server via ./link.
 import { LIMITS } from './constants';
-import type { LocationType, TodoItem } from './types';
+import type { LocationType, Priority, TodoItem } from './types';
 import { isValidHttpUrl, locationError } from './link';
 
 export { extractDriveFileId, isGoogleDriveLink, isOneDriveLink, locationError } from './link';
@@ -16,6 +16,7 @@ export interface FormValues {
   location: string;
   tagsInput: string;
   todos: TodoItem[];
+  priority: Priority;
 }
 
 export interface FormErrors {
@@ -34,6 +35,7 @@ export const EMPTY_FORM: FormValues = {
   location: '',
   tagsInput: '',
   todos: [],
+  priority: 'normal',
 };
 
 /** Trims todo text and drops blank rows (used before saving the form or the detail popup). */
@@ -111,6 +113,7 @@ export function formFromItem(item: {
   locationPath: string;
   tags: string[];
   todos: TodoItem[];
+  priority: Priority;
 }): FormValues {
   return {
     name: item.name,
@@ -119,5 +122,6 @@ export function formFromItem(item: {
     location: item.locationPath,
     tagsInput: item.tags.join(', '),
     todos: item.todos.map((t) => ({ ...t })),
+    priority: item.priority ?? 'normal',
   };
 }

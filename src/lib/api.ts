@@ -47,6 +47,7 @@ export function toSpreadsheetInput(input: DraftInput): SpreadsheetInput {
     locationPath: input.location,
     tags: input.tags,
     todos: input.todos,
+    priority: input.priority,
     ...(input.allow_duplicate ? { allowDuplicate: true } : {}),
     ...(input.allow_missing ? { allowMissing: true } : {}),
   };

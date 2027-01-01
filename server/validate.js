@@ -82,6 +82,7 @@ export const spreadsheetSchema = z.object({
     .optional()
     .default([]),
   todos: todoListSchema.optional(),
+  priority: z.enum(['urgent', 'normal'], { error: 'Prioritas harus "urgent" atau "normal".' }).optional().default('normal'),
   // Legacy field kept for older clients/backups: converted to todo items when todos is absent.
   notes: z
     .string({ error: 'Catatan harus berupa teks.' })
@@ -162,6 +163,7 @@ export function validateSpreadsheetInput(body) {
     locationPath: pickKey(body, 'locationPath', 'location_path', 'location'),
     tags: body.tags,
     todos: body.todos,
+    priority: body.priority,
     notes: body.notes,
     allowDuplicate: pickKey(body, 'allowDuplicate', 'allow_duplicate'),
     allowMissing: pickKey(body, 'allowMissing', 'allow_missing'),
@@ -169,6 +171,7 @@ export function validateSpreadsheetInput(body) {
   if (input.allowDuplicate === undefined) delete input.allowDuplicate;
   if (input.allowMissing === undefined) delete input.allowMissing;
   if (input.todos === undefined) delete input.todos;
+  if (input.priority === undefined) delete input.priority;
   if (input.notes === undefined) delete input.notes;
   if (input.tags === undefined) delete input.tags;
   if (typeof input.allowDuplicate === 'string' && /^(true|false)$/i.test(input.allowDuplicate)) {
@@ -248,6 +251,7 @@ export function validateSpreadsheetInput(body) {
     driveFileId: driveFileIdFor(src.sourceType, src.locationPath),
     tags,
     todos,
+    priority: src.priority === 'urgent' ? 'urgent' : 'normal',
     allowDuplicate: Boolean(src.allowDuplicate),
     allowMissing: Boolean(src.allowMissing),
   };
@@ -291,6 +295,7 @@ export const backupItemSchema = z.object({
   location_type: z.enum(['local', 'link']).optional(),
   tags: z.array(z.string()).optional().default([]),
   todos: todoListSchema.optional(),
+  priority: z.enum(['urgent', 'normal'], { error: 'Prioritas harus "urgent" atau "normal".' }).optional().default('normal'),
   notes: z.string().max(1000, 'Catatan maksimal 1000 karakter.').optional().default(''),
   openCount: z.number().int().min(0).max(1_000_000_000).optional(),
   open_count: z.number().int().min(0).max(1_000_000_000).optional(),
@@ -329,6 +334,7 @@ export function validateBackupItem(raw) {
       driveFileId: driveFileIdFor(sourceType, locationPath),
       tags: norm.tags,
       todos,
+      priority: v.priority === 'urgent' ? 'urgent' : 'normal',
       openCount: pickKey(v, 'openCount', 'open_count') ?? 0,
       lastOpenedAt: pickKey(v, 'lastOpenedAt', 'last_opened_at') ?? null,
       createdAt: pickKey(v, 'createdAt', 'created_at'),

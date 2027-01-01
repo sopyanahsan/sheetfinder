@@ -349,6 +349,7 @@ export function createApp(options = {}) {
       driveFileId: data.driveFileId,
       tags: data.tags,
       todos: data.todos,
+      priority: data.priority,
       locationStatus: status,
       lastVerifiedAt: verifiedAt,
       createdAt: at,
@@ -371,6 +372,8 @@ export function createApp(options = {}) {
     const v = validateSpreadsheetInput(req.body);
     if (!v.ok) return apiError(res, 422, v.code, v.message, v.details);
     const data = v.value;
+    const hasPriority = Boolean(req.body) && typeof req.body === 'object' && !Array.isArray(req.body)
+      && Object.prototype.hasOwnProperty.call(req.body, 'priority');
 
     if (!data.allowDuplicate) {
       const dup = await repo.findByLocation(ws, data.locationPath);
@@ -409,6 +412,7 @@ export function createApp(options = {}) {
       driveFileId: data.driveFileId,
       tags: data.tags,
       todos: data.todos,
+      priority: hasPriority ? data.priority : existingItem.priority,
       locationStatus: status,
       lastVerifiedAt: verifiedAt,
       updatedAt: at,

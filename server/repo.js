@@ -103,6 +103,7 @@ export function rowToItem(row) {
     driveFileId: row.drive_file_id ?? null,
     tags,
     todos,
+    priority: row.priority === 'urgent' ? 'urgent' : 'normal',
     locationStatus,
     fileExt,
     completeness,
@@ -143,6 +144,7 @@ function itemParams(workspaceId, data) {
     p_drive_file_id: data.driveFileId ?? null,
     p_tags: data.tags ?? [],
     p_todos: Array.isArray(data.todos) ? data.todos : [],
+    p_priority: data.priority === 'urgent' ? 'urgent' : 'normal',
     p_location_status: data.locationStatus,
     p_last_verified_at: data.lastVerifiedAt ?? null,
     p_created_at: data.createdAt,
@@ -328,6 +330,7 @@ export function createRepo(supabase, { missingConfig = false } = {}) {
         p_drive_file_id: data.driveFileId ?? null,
         p_tags: data.tags ?? [],
         p_todos: Array.isArray(data.todos) ? data.todos : [],
+        p_priority: data.priority === 'urgent' ? 'urgent' : 'normal',
         p_location_status: data.locationStatus,
         p_last_verified_at: data.lastVerifiedAt ?? null,
       });
