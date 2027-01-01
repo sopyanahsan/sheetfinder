@@ -5,7 +5,6 @@ import type { LayoutMode, SpreadsheetItem, TabId, ViewId } from '../lib/types';
 import { GridCard } from './GridCard';
 import { ListRow } from './ListRow';
 import { EmptyState, PanelSkeleton } from './EmptyState';
-import DotField from './kokonutui/dot-field';
 
 export interface ListPanelProps {
   title: string;
@@ -53,14 +52,7 @@ export function ListPanel(props: ListPanelProps) {
   const tabCount = (id: TabId): number => (id === 'all' ? tabCounts.all : id === 'verified' ? tabCounts.verified : tabCounts.missing);
 
   return (
-    <DotField
-      className="panel panel-dot-field"
-      spacing={18}
-      seed={11}
-      role="region"
-      aria-label={`Daftar ${title}`}
-      aria-busy={showSkeleton}
-    >
+    <section className="panel" aria-label={`Daftar ${title}`} aria-busy={showSkeleton}>
       {/* Top row: title + count on the left, notch tabs centered (hanging from the panel edge), tools on the right */}
       <div className="panel-top">
         <div className="panel-head">
@@ -213,6 +205,6 @@ export function ListPanel(props: ListPanelProps) {
         </div>
       )}
       {!showSkeleton && !showEmpty && layout === 'list' && <div className="panel-list-fade" aria-hidden="true" />}
-    </DotField>
+    </section>
   );
 }

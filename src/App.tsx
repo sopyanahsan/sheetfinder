@@ -33,6 +33,7 @@ import { PageHeader } from './components/PageHeader';
 import { KpiCard } from './components/KpiCard';
 import { CalendarClockCard } from './components/CalendarClockCard';
 import Loader from './components/kokonutui/loader';
+import DotField from './components/kokonutui/dot-field';
 import { FilterBar } from './components/FilterBar';
 import { ListPanel } from './components/ListPanel';
 import { Toast } from './components/Toast';
@@ -642,6 +643,9 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <DotField className="app-dot-field" spacing={20} seed={11} aria-hidden="true">
+        {null}
+      </DotField>
       <span className="glow glow-lime" aria-hidden="true" />
       <span className="glow glow-white" aria-hidden="true" />
 
