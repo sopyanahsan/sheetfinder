@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LoaderCircle, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import {
   ApiError,
   deleteSpreadsheet,
@@ -32,6 +32,7 @@ import { TopBar } from './components/TopBar';
 import { PageHeader } from './components/PageHeader';
 import { KpiCard } from './components/KpiCard';
 import { CalendarClockCard } from './components/CalendarClockCard';
+import Loader from './components/kokonutui/loader';
 import { FilterBar } from './components/FilterBar';
 import { ListPanel } from './components/ListPanel';
 import { Toast } from './components/Toast';
@@ -625,14 +626,16 @@ export default function App() {
       </div>
     );
   }
-  if (!workspaceReady) {
+  // Workspace splash: shown while the workspace is being prepared (init/first data load,
+  // including workspace switches/resets) before entering the SheetFinder shell.
+  if (!workspaceReady || (status === 'loading' && meta === null)) {
     return (
-      <div className="ws-screen">
-        <div className="confirm-modal" role="status" aria-live="polite">
-          <div className="confirm-icon is-lime" aria-hidden="true"><LoaderCircle size={20} strokeWidth={1.9} className="spin" /></div>
-          <h2 className="ws-screen-title">Menyiapkan workspace…</h2>
-          <p className="ws-screen-desc">Membuat ruang kerja baru untuk browser ini. Tidak perlu akun.</p>
-        </div>
+      <div className="ws-screen ws-loader-screen">
+        <Loader
+          size="lg"
+          title="Menyiapkan workspace..."
+          subtitle="Mohon tunggu, kami menyiapkan semuanya untuk Anda."
+        />
       </div>
     );
   }

@@ -258,6 +258,21 @@ const kpiValues = () => [...document.querySelectorAll('.kpi-value')].map((el) =>
 }));
 
 describe('App — initial load and views', () => {
+  it('shows the Kokonut loader while the workspace is being prepared, then enters the catalog', async () => {
+    render(<App />);
+    // First paint is the full-screen workspace splash (title + subtitle + four rings).
+    expect(screen.getByText('Menyiapkan workspace...')).toHaveClass('sf-loader-title');
+    expect(screen.getByText('Mohon tunggu, kami menyiapkan semuanya untuk Anda.')).toHaveClass('sf-loader-subtitle');
+    expect(document.querySelectorAll('.sf-loader-ring')).toHaveLength(4);
+    expect(document.querySelector('.sf-loader')).toHaveClass('is-lg');
+    expect(document.querySelector('.app-shell')).toBeNull();
+
+    await waitFor(() => expect(document.querySelectorAll('.card')).toHaveLength(11));
+    expect(screen.queryByText('Menyiapkan workspace...')).toBeNull();
+    expect(document.querySelector('.sf-loader')).toBeNull();
+    expect(document.querySelector('.app-shell')).not.toBeNull();
+  });
+
   it('loads the catalog, shows per-view KPIs and the calendar widget, and selects the top card once', async () => {
     await renderApp();
     expect(screen.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeInTheDocument();
@@ -832,7 +847,7 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     expect(storedWorkspace()).toMatchObject({ id: WS });
     expect(typeof storedWorkspace().createdAt).toBe('string');
     expect(backend.lastWorkspace).toBe(WS);
-    expect(screen.queryByText('Menyiapkan workspace…')).toBeNull();
+    expect(screen.queryByText('Menyiapkan workspace...')).toBeNull();
   });
 
   it('a returning visitor reuses the stored id and never initializes a new workspace', async () => {

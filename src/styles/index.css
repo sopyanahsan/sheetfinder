@@ -5639,6 +5639,101 @@ button:disabled {
   }
 }
 
+/* ---------------------------------------------------------------- kokonutui loader (splash) */
+.sf-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 32px;
+  text-align: center;
+}
+
+.sf-loader-rings {
+  position: relative;
+  flex: none;
+  color: var(--white);
+  filter: drop-shadow(0 0 24px rgba(180, 255, 41, 0.14));
+}
+
+.sf-loader.is-sm .sf-loader-rings { width: 80px; height: 80px; }
+.sf-loader.is-md .sf-loader-rings { width: 128px; height: 128px; }
+.sf-loader.is-lg .sf-loader-rings { width: 160px; height: 160px; }
+
+.sf-loader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: sf-loader-spin 1s linear infinite;
+}
+
+.sf-loader-copy {
+  display: block;
+  max-width: 18rem;
+  margin: 0 auto;
+}
+
+.sf-loader-title {
+  display: block;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.92);
+  animation: sf-loader-fade 0.35s ease-out both;
+}
+
+.sf-loader-subtitle {
+  display: block;
+  margin-top: 0.75rem;
+  font-family: var(--font-body);
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.62);
+  animation: sf-loader-fade 0.35s 0.12s ease-out both;
+}
+
+.sf-loader.is-sm .sf-loader-title { font-size: 14px; }
+.sf-loader.is-sm .sf-loader-subtitle { font-size: 12px; }
+.sf-loader.is-md .sf-loader-title { font-size: 16px; }
+.sf-loader.is-md .sf-loader-subtitle { font-size: 14px; }
+.sf-loader.is-lg .sf-loader-title { font-size: 20px; letter-spacing: -0.025em; }
+.sf-loader.is-lg .sf-loader-subtitle { font-size: 14px; }
+.sf-loader.is-lg .sf-loader-copy { max-width: 22rem; }
+
+.ws-loader-screen {
+  background:
+    radial-gradient(760px 460px at 50% 42%, rgba(180, 255, 41, 0.09), transparent 68%),
+    radial-gradient(620px 380px at 84% 88%, rgba(180, 255, 41, 0.04), transparent 72%);
+}
+
+@keyframes sf-loader-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sf-loader-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-loader-ring {
+    animation: sf-loader-pulse 2s ease-in-out infinite !important;
+  }
+
+  .sf-loader-title,
+  .sf-loader-subtitle {
+    animation: none;
+  }
+}
+
+@keyframes sf-loader-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.8; }
+}
+
 /* full-screen workspace card shown while the first workspace is being created */
 .ws-screen {
   min-height: 100vh;
