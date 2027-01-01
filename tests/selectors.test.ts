@@ -76,9 +76,9 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(summary.badge).toEqual({ label: 'Sehat', color: '#B4FF29' });
     expect(summary.ringColor).toBe('#B4FF29');
     expect(summary.kpis).toEqual([
-      { label: 'Total Spreadsheet', value: 11 },
-      { label: 'File Lokal', value: 7 },
-      { label: 'Link Online', value: 4 },
+      { label: 'Total Spreadsheet', value: 11, job: 'Administrasi HR' },
+      { label: 'File Cloud', value: 7, job: 'Administrasi HR' },
+      { label: 'Link Online', value: 4, job: 'Anggaran 2027' },
     ]);
   });
 
@@ -90,9 +90,9 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     const summary = summarize('cloud', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 1, pct: 100, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
-      { label: 'Total Cloud', value: 1 },
+      { label: 'Total Cloud', value: 1, job: 'Produksi & HPP' },
       { label: 'Google Drive', value: 0 },
-      { label: 'Cloud Lainnya', value: 1 },
+      { label: 'Cloud Lainnya', value: 1, job: 'Produksi & HPP' },
     ]);
   });
 
@@ -103,9 +103,9 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     const summary = summarize('link', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 4, pct: 95, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
-      { label: 'Total Link', value: 4 },
-      { label: 'Google Sheets', value: 3 },
-      { label: 'Link Lainnya', value: 1 },
+      { label: 'Total Link', value: 4, job: 'Anggaran 2027' },
+      { label: 'Google Sheets', value: 3, job: 'Anggaran 2027' },
+      { label: 'Link Lainnya', value: 1, job: 'Produksi & HPP' },
     ]);
   });
 
@@ -117,9 +117,9 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     const summary = summarize('frequent', sel.rows, buildJobStyles(FIXTURE));
     expect(summary).toMatchObject({ n: 9, pct: 96, openSum: 26, badge: { label: 'Sehat' } });
     expect(summary.kpis).toEqual([
-      { label: 'Ditampilkan (maks 10)', value: 9 },
-      { label: 'Total Dibuka', value: 26 },
-      { label: 'Rata-rata Dibuka', value: '2,9×' },
+      { label: 'Ditampilkan (maks 10)', value: 9, job: 'Administrasi HR' },
+      { label: 'Total Dibuka', value: 26, job: 'Administrasi HR' },
+      { label: 'Rata-rata Dibuka', value: '2,9×', job: 'Administrasi HR' },
     ]);
 
     // Explicit sort selection never overrides the frequent ordering.
@@ -148,15 +148,15 @@ describe('view datasets, tabs and counts (FR-03)', () => {
     expect(viewDataset(FIXTURE, 'all')).toHaveLength(11);
     const cloudSummary = summarize('cloud', viewDataset(withMore, 'cloud'), buildJobStyles(FIXTURE));
     expect(cloudSummary.kpis).toEqual([
-      { label: 'Total Cloud', value: 2 },
-      { label: 'Google Drive', value: 1 },
-      { label: 'Cloud Lainnya', value: 1 },
+      { label: 'Total Cloud', value: 2, job: 'Anggaran 2027' },
+      { label: 'Google Drive', value: 1, job: 'Anggaran 2027' },
+      { label: 'Cloud Lainnya', value: 1, job: 'Produksi & HPP' },
     ]);
     const linkSummary = summarize('link', viewDataset(withMore, 'link'), buildJobStyles(FIXTURE));
-    expect(linkSummary.kpis).toEqual([
-      { label: 'Total Link', value: 8 },
-      { label: 'Google Sheets', value: 3 },
-      { label: 'Link Lainnya', value: 5 },
+    expect(linkSummary.kpis.map((k) => [k.label, k.value])).toEqual([
+      ['Total Link', 8],
+      ['Google Sheets', 3],
+      ['Link Lainnya', 5],
     ]);
   });
 
@@ -353,7 +353,7 @@ describe('readiness thresholds and summary details', () => {
     ]);
     expect(empty.badge.label).toBe('Belum ada data');
     expect(empty.kpis).toEqual([
-      { label: 'Total Spreadsheet', value: 0 }, { label: 'File Lokal', value: 0 }, { label: 'Link Online', value: 0 },
+      { label: 'Total Spreadsheet', value: 0 }, { label: 'File Cloud', value: 0 }, { label: 'Link Online', value: 0 },
     ]);
     expect(tabCountsOf([])).toEqual({ all: 0, urgent: 0, penting: 0, biasa: 0, nanti: 0 });
   });

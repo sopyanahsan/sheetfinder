@@ -15,6 +15,27 @@ import { defaultLauncher } from './launcher.js';
 import { buildBackup, importMerge } from './export.js';
 import { apiError, isValidUuid, isValidHttpUrl, localDateStamp } from './link.js';
 import { quoteLabel, cleanMessage } from './prompt-guard.js';
+import { fingerprintLocalFile, fingerprintOnlineSheet } from './content.js';
+
+/** YYYY-MM-DD from a Date (UTC) — the heatmap's day buckets are stored as dates. */
+function dayKeyUtc(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Shift a YYYY-MM-DD key by whole days (calendar-safe in UTC). */
+function shiftDay(day, delta) {
+  const d = new Date(`${day}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return dayKeyUtc(d);
+}
+
+/** Sanitizes a client-supplied content hash (hex-ish, <= 80 chars) or returns null. */
+function cleanHash(value) {
+  if (typeof value !== 'string') return null;
+  const h = value.trim();
+  if (!h || h.length > 80 || !/^[A-Za-z0-9_:.<>-]+$/.test(h)) return null;
+  return h;
+}
 
 /** Unsigned 53-bit bigints that arrive as strings (e.g. via RPC) are converted; anything else untouched. */
 function bigintSafe(_key, value) {
@@ -114,6 +135,10 @@ export function createApp(options = {}) {
     verifyLocal = canVerifyLocalFiles(),
     workspaceInitLimit = 30,
     close: onClose = null,
+    /** Fingerprint of a local file's bytes (tests inject a fake reader). */
+    readLocalContent = fingerprintLocalFile,
+    /** Fingerprint of an online sheet export (null when the link is not exportable/private). */
+    readOnlineContent = fingerprintOnlineSheet,
   } = options;
 
   // Supabase client: injected (tests) or created from SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
@@ -356,6 +381,12 @@ export function createApp(options = {}) {
       updatedAt: at,
     });
     if (!created.ok) return sendRepoFailure(res, created, 'Gagal menyimpan spreadsheet.');
+    // First observation of a local file (add) stores its fingerprint WITHOUT counting an update:
+    // only a later open whose content differs from that baseline bumps the heatmap.
+    if (created.data.sourceType === 'local' && created.data.locationStatus === 'ok') {
+      const fp = readLocalContent ? await readLocalContent(created.data.name, created.data.locationPath) : null;
+      if (fp?.hash) await repo.touchContentHash(req.workspaceId, created.data.id, at, fp.hash);
+    }
     return okJson(res, 201, created.data);
   });
 
@@ -419,6 +450,12 @@ export function createApp(options = {}) {
     });
     if (!updated.ok) return sendRepoFailure(res, updated, 'Gagal menyimpan perubahan.');
     if (!updated.data) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
+    // Moving the location to a different file resets the baseline silently; a same-file edit in
+    // the form is metadata, not a content change of an opened file.
+    if (updated.data.sourceType === 'local' && (!sameLocation || updated.data.contentHash === null)) {
+      const fp = readLocalContent ? await readLocalContent(updated.data.name, updated.data.locationPath) : null;
+      if (fp?.hash) await repo.touchContentHash(ws, id, at, fp.hash);
+    }
     return okJson(res, 200, updated.data);
   };
   app.patch('/api/spreadsheets/:id', updateHandler);
@@ -445,23 +482,66 @@ export function createApp(options = {}) {
     if (!item) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
     const at = now().toISOString();
 
+    // Valid content update = opened AND the content fingerprint differs from the last stored one.
+    // When the open request carries a client-computed hash (browser read the file bytes), use it;
+    // otherwise the server reads the file / fetches the public sheet export itself.
+    const clientBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const clientHash = cleanHash(clientBody.contentHash ?? clientBody.content_hash);
+    const clientKind = typeof clientBody.contentKind === 'string' ? clientBody.contentKind.slice(0, 16) : null;
+    const kindOf = (it) => (it.sourceType === 'link' ? 'link' : 'file');
+    const recordContent = async (hash, kind) => {
+      const updated = await repo.recordContentUpdate(ws, id, at, hash, kind);
+      if (!updated.ok) return updated;
+      const changed = Boolean(updated.data?.changed);
+      const item = updated.data?.item ?? found.data;
+      return {
+        ok: true,
+        data: {
+          item,
+          contentChanged: changed,
+          activity: { valid: changed, hash, kind: kind ?? kindOf(item) },
+        },
+      };
+    };
+    const plainOpen = async () => {
+      const updated = await repo.recordOpen(ws, id, at);
+      if (!updated.ok) return updated;
+      if (!updated.data) return { ok: true, data: null };
+      return {
+        ok: true,
+        data: {
+          item: updated.data,
+          contentChanged: false,
+          activity: { valid: false, hash: null, kind: kindOf(updated.data) },
+        },
+      };
+    };
+
     if (item.sourceType === 'link') {
       if (!isValidHttpUrl(item.locationPath)) {
         return apiError(res, 422, 'INVALID_LINK', 'URL tidak valid atau bukan http/https.');
       }
-      const updated = await repo.recordOpen(ws, id, at);
-      if (!updated.ok) return sendRepoFailure(res, updated, 'Gagal mencatat pembukaan.');
-      if (!updated.data) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
-      return okJson(res, 200, { ok: true, url: updated.data.locationPath, item: updated.data });
+      // Browser-provided hash only applies to links when the page could read the sheet export.
+      const fp = clientHash
+        ? { hash: clientHash, kind: clientKind ?? 'link' }
+        : readOnlineContent
+          ? await readOnlineContent(item.locationPath)
+          : null;
+      const recorded = fp?.hash ? await recordContent(fp.hash, fp.kind) : await plainOpen();
+      if (!recorded.ok) return sendRepoFailure(res, recorded, 'Gagal mencatat pembukaan.');
+      if (!recorded.data) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
+      return okJson(res, 200, { ok: true, url: recorded.data.item.locationPath, ...recorded.data });
     }
 
     // On a hosted server (Vercel) the browser's disk is not reachable: return the path and let the
     // browser hand it to the OS / copy it, instead of failing with a launcher error. The stored
     // status stays `unchecked` (there is no disk to verify against here).
     if (!verifyLocal) {
-      const updated = await repo.recordOpen(ws, id, at);
-      if (!updated.ok) return sendRepoFailure(res, updated, 'Gagal mencatat pembukaan.');
-      return okJson(res, 200, { ok: true, item: updated.data, path: item.locationPath, serverOpen: false });
+      const fp = clientHash ? { hash: clientHash, kind: clientKind ?? 'file' } : null;
+      const recorded = fp ? await recordContent(fp.hash, fp.kind) : await plainOpen();
+      if (!recorded.ok) return sendRepoFailure(res, recorded, 'Gagal mencatat pembukaan.');
+      if (!recorded.data) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
+      return okJson(res, 200, { ok: true, ...recorded.data, path: item.locationPath, serverOpen: false });
     }
 
     const res0 = await check(item.locationPath);
@@ -474,15 +554,41 @@ export function createApp(options = {}) {
       });
     }
 
+    // Local disk is readable here: fingerprint the bytes before the file is handed to the OS.
+    const fp = readLocalContent ? await readLocalContent(item.name, item.locationPath) : null;
+    const hash = fp?.hash ?? clientHash;
+    const kind = fp?.kind ?? clientKind ?? 'file';
+
     const launched = await launcher.launchFile(item.locationPath);
     if (!launched.ok) {
       if (item.locationStatus !== 'ok') await repo.setStatus(ws, id, 'ok', at);
       return apiError(res, 502, 'OPEN_FAILED', launched.message || 'Tidak ada aplikasi default untuk file ini. Salin path lalu buka manual.');
     }
     if (item.locationStatus !== 'ok') await repo.setStatus(ws, id, 'ok', at);
-    const updated = await repo.recordOpen(ws, id, at);
-    if (!updated.ok) return sendRepoFailure(res, updated, 'Gagal mencatat pembukaan.');
-    return okJson(res, 200, { ok: true, item: updated.data });
+    const recorded = hash ? await recordContent(hash, kind) : await plainOpen();
+    if (!recorded.ok) return sendRepoFailure(res, recorded, 'Gagal mencatat pembukaan.');
+    return okJson(res, 200, { ok: true, ...recorded.data });
+  });
+
+  // ---------------------------------------------------------------- activity heatmap
+  // GET /api/activity?from=YYYY-MM-DD&to=YYYY-MM-DD — per-day count of valid content updates
+  // (opened AND content hash changed). Days without updates are simply absent.
+  app.get('/api/activity', async (req, res) => {
+    const today = dayKeyUtc(now());
+    const toRaw = typeof req.query.to === 'string' ? req.query.to : '';
+    const fromRaw = typeof req.query.from === 'string' ? req.query.from : '';
+    const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const to = isDay(toRaw) ? toRaw : today;
+    const from = isDay(fromRaw) ? fromRaw : shiftDay(to, -365);
+    if (from > to) return apiError(res, 422, 'INVALID_RANGE', 'Rentang tanggal tidak valid.');
+    const days = await repo.activityDays(req.workspaceId, from, to);
+    if (!days.ok) return sendRepoFailure(res, days, 'Gagal memuat aktivitas.');
+    const map = new Map(days.data.map((d) => [d.day, Number(d.updates ?? 0)]));
+    const out = [];
+    for (let day = from; day <= to; day = shiftDay(day, 1)) {
+      out.push({ date: day, count: map.get(day) ?? 0 });
+    }
+    okJson(res, 200, { from, to, today, days: out });
   });
 
   // ---------------------------------------------------------------- reveal in Explorer

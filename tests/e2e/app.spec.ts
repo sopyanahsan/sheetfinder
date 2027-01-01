@@ -1,4 +1,4 @@
-﻿import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,7 +102,7 @@ test.describe('SheetFinder', () => {
 
     await expect(page.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeVisible();
     await expect(kpiValue(page, 'Total Spreadsheet')).toHaveAttribute('aria-label', '11');
-    await expect(kpiValue(page, 'File Lokal')).toHaveAttribute('aria-label', '7');
+    await expect(kpiValue(page, 'File Cloud')).toHaveAttribute('aria-label', '7');
     await expect(kpiValue(page, 'Link Online')).toHaveAttribute('aria-label', '4');
 
     // The old readiness and Jam Kerja cards are gone; only the calendar & clock card remains.
@@ -836,6 +836,80 @@ test.describe('SheetFinder', () => {
     const updated = (await listItems(request)).find((it) => it.name === 'E2E Link Buka');
     expect(updated?.openCount).toBe(1);
     expect(updated?.lastOpenedAt).toBeTruthy();
+  });
+
+  test('heatmap aktivitas: hanya update isi valid (hash berubah) yang dihitung', async ({ page, request }) => {
+    const before = await (await request.get('/api/activity', { headers: apiHeaders })).json();
+    const beforeToday = before.days.find((d: { date: string; count: number }) => d.date === before.today)?.count ?? 0;
+
+    const created = await request.post('/api/spreadsheets', {
+      headers: apiHeaders,
+      data: {
+        name: 'E2E Heatmap', job: 'Anggaran 2027', sourceType: 'link',
+        locationPath: 'https://example.com/e2e-heatmap', tags: [], todos: [],
+      },
+    });
+    expect(created.status()).toBe(201);
+    const id = (await created.json()).id;
+    const open = (contentHash: string) =>
+      request.post(`/api/spreadsheets/${id}/open`, { headers: apiHeaders, data: { contentHash, contentKind: 'sheet' } });
+
+    const first = await (await open('e2e-hash-1')).json();
+    expect(first.contentChanged).toBe(true);
+    expect(first.item.openCount).toBe(1);
+    expect(first.item.contentUpdates).toBe(1);
+    // Opening again without changing the content: counted as an open, NOT as a valid update.
+    const same = await (await open('e2e-hash-1')).json();
+    expect(same.contentChanged).toBe(false);
+    expect(same.item.openCount).toBe(2);
+    expect(same.item.contentUpdates).toBe(1);
+    // Content changed -> second valid update.
+    const changed = await (await open('e2e-hash-2')).json();
+    expect(changed.contentChanged).toBe(true);
+    expect(changed.item.openCount).toBe(3);
+    expect(changed.item.contentUpdates).toBe(2);
+
+    const after = await (await request.get('/api/activity', { headers: apiHeaders })).json();
+    const afterToday = after.days.find((d: { date: string; count: number }) => d.date === after.today)?.count ?? 0;
+    expect(afterToday - beforeToday).toBe(2);
+
+    await gotoSeeded(page);
+    await waitForReady(page, 12);
+    const heat = page.getByRole('region', { name: 'Heatmap aktivitas' });
+    await expect(heat).toBeVisible();
+    // One cell per calendar day of the displayed month (the heatmap follows the real month length).
+    const daysInMonth = await page.evaluate(() => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate());
+    await expect(heat.locator('.heat-cell:not(.is-outside)')).toHaveCount(daysInMonth);
+
+    // The server buckets activity by UTC date; make sure that day is visible even if the local
+    // date and server date are in different months (timezone edge around midnight).
+    const cell = heat.locator(`.heat-cell[data-date="${after.today}"]`);
+    if ((await cell.count()) === 0) {
+      await heat.getByRole('button', { name: /Bulan sebelumnya/ }).click();
+      if ((await cell.count()) === 0) {
+        await heat.getByRole('button', { name: /Bulan berikutnya/ }).click();
+        await heat.getByRole('button', { name: /Bulan berikutnya/ }).click();
+      }
+      if ((await cell.count()) === 0) {
+        await heat.getByRole('button', { name: 'Bulan ini' }).click();
+        await heat.getByRole('button', { name: /Bulan sebelumnya/ }).click();
+      }
+    }
+    await expect(cell).toHaveAttribute('data-count', String(afterToday));
+    await expect(cell).not.toHaveAttribute('data-level', '0');
+    await expect(heat.locator('.heatmap-week')).toHaveCount(await page.evaluate(() => {
+      const now = new Date();
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const offset = (first.getDay() + 6) % 7;
+      const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      return Math.ceil((offset + days) / 7);
+    }));
+
+    // Re-opening the link with the same content hash again never adds another bucket.
+    const unchanged = await (await open('e2e-hash-2')).json();
+    expect(unchanged.contentChanged).toBe(false);
+    const final = await (await request.get('/api/activity', { headers: apiHeaders })).json();
+    expect(final.days.find((d: { date: string; count: number }) => d.date === final.today)?.count ?? 0).toBe(afterToday);
   });
 
   test('kelola pekerjaan: tambah, ganti nama, lalu hapus pekerjaan yang belum dipakai', async ({ page, request }) => {

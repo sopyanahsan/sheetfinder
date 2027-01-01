@@ -30,6 +30,10 @@ function comparison(column, raw) {
   switch (op) {
     case 'eq': return { sql: `${col} = $1`, value };
     case 'neq': return { sql: `${col} <> $1`, value };
+    case 'gt': return { sql: `${col} > $1`, value };
+    case 'gte': return { sql: `${col} >= $1`, value };
+    case 'lt': return { sql: `${col} < $1`, value };
+    case 'lte': return { sql: `${col} <= $1`, value };
     case 'is': return { sql: value.toLowerCase() === 'null' ? `${col} is null` : `${col} is $1`, value: value.toLowerCase() === 'null' ? undefined : value };
     case 'in': {
       const m = /^\((.*)\)$/s.exec(value);
@@ -85,6 +89,7 @@ const ARG_TYPES = {
   p_tags: 'text[]',
   p_names: 'text[]',
   p_todos: 'jsonb',
+  p_at: 'timestamptz',
 };
 function normalizeRpcValue(_fn, key, value) {
   const type = ARG_TYPES[key];
@@ -188,7 +193,20 @@ export async function startLocalSupabase({ loadMigration = true, dataDir } = {})
 
   async function rpc(request) {
     const args = request.body ?? {};
-    const keys = Object.keys(args);
+    // Only pass the arguments the function actually declares: PostgREST looks up overloads by
+    // argument names, so an extra key (e.g. p_kind) would fail to resolve on an older signature.
+    const decl = await pg.query(
+      "select p.proname, pg_get_function_arguments(p.oid) as args from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1",
+      [request.fn],
+    );
+    const declared = new Set();
+    for (const row of decl.rows) {
+      for (const part of String(row.args).split(',')) {
+        const name = part.trim().replace(/^(in|out|inout|variadic)\s+/i, '').split(/\s+/)[0];
+        if (name) declared.add(name);
+      }
+    }
+    const keys = Object.keys(args).filter((k) => !declared.size || declared.has(k));
     if (!keys.length) {
       const res = await pg.query(`select * from public.${quoteIdent(request.fn)}()`);
       return { status: 200, data: res.rows };

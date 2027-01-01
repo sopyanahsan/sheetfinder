@@ -94,7 +94,7 @@ export function rowToItem(row) {
     tags.length > 0,
     todos.length > 0,
   ];
-  const completeness = criteria.filter(Boolean).length;
+    const completeness = criteria.filter(Boolean).length;
   return {
     id: Number(row.id),
     name: row.name,
@@ -108,6 +108,9 @@ export function rowToItem(row) {
     locationStatus,
     fileExt,
     completeness,
+    contentHash: row.content_hash ?? null,
+    contentKind: row.content_kind ?? null,
+    contentUpdates: Number(row.content_updates ?? 0),
     openCount: Number(row.open_count ?? 0),
     lastOpenedAt: isoOrNull(row.last_opened_at),
     lastVerifiedAt: isoOrNull(row.last_verified_at),
@@ -144,6 +147,7 @@ function itemParams(workspaceId, data) {
     p_location_path: data.locationPath,
     p_drive_file_id: data.driveFileId ?? null,
     p_tags: data.tags ?? [],
+    // Embedded `pgrst_body` keeps the field order stable, so replays produce identical text.
     p_todos: Array.isArray(data.todos) ? data.todos : [],
     p_priority: normalizePriority(data.priority) ?? 'biasa',
     p_location_status: data.locationStatus,
@@ -355,6 +359,59 @@ export function createRepo(supabase, { missingConfig = false } = {}) {
     async recordOpen(workspaceId, id, at) {
       const res = await rpcRow('sf_record_open', { p_workspace_id: workspaceId, p_id: id, p_at: at });
       if (!res.ok) return res.code === 'NOT_FOUND' ? { ok: true, data: null } : res;
+      return { ok: true, data: rowToItem(res.data) };
+    },
+
+    /**
+     * Records an open with a content fingerprint. Only a hash that differs from the stored
+     * revision bumps the entry's counters and the day's heatmap bucket (atomic RPC); returns
+     * `{ ok:true, data: item }` when a valid update was recorded, `{ ok:true, data:null }` when the
+     * content was unchanged (or the entry is gone).
+     */
+    async recordContentUpdate(workspaceId, id, at, hash, kind = null) {
+      const res = await rpcRow('sf_record_content_update', {
+        p_workspace_id: workspaceId,
+        p_id: id,
+        p_at: at,
+        p_hash: hash,
+        p_kind: kind,
+      });
+      if (!res.ok) return res.code === 'NOT_FOUND' ? { ok: true, data: null } : res;
+      const out = res.data;
+      if (!out || typeof out !== 'object' || out.found !== true) return { ok: true, data: null };
+      return { ok: true, data: { changed: Boolean(out.changed), item: rowToItem(out.item) } };
+    },
+
+    /** Heatmap buckets: `[{ day: 'YYYY-MM-DD', updates: n }]` for one workspace in a date range. */
+    async activityDays(workspaceId, from, to) {
+      const missing = assertConfigured();
+      if (missing) return missing;
+      const { data, error } = await supabase
+        .from('activity_days')
+        .select('day, updates')
+        .eq('workspace_id', workspaceId)
+        .gte('day', from)
+        .lte('day', to)
+        .order('day', { ascending: true });
+      if (error) return failure(error);
+      return {
+        ok: true,
+        data: (data ?? []).map((row) => ({
+          day: String(row.day).slice(0, 10),
+          updates: Number(row.updates ?? 0),
+        })),
+      };
+    },
+
+    /** Records the current content fingerprint without counting it as an update. */
+    async touchContentHash(workspaceId, id, at, hash) {
+      const res = await rpcRow('sf_touch_content_hash', {
+        p_workspace_id: workspaceId,
+        p_id: id,
+        p_at: at,
+        p_hash: hash,
+      });
+      if (!res.ok) return res;
       return { ok: true, data: rowToItem(res.data) };
     },
 

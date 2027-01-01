@@ -138,11 +138,36 @@ export interface OpenResponse {
   path?: string;
   serverOpen?: boolean;
   item: SpreadsheetItem;
+  /** True when this open was recorded as a valid content update (heatmap +1). */
+  contentChanged?: boolean;
+  activity?: { valid: boolean; hash: string | null; kind?: string | null };
+}
+
+/** Optional content fingerprint sent with an open (computed right before opening the file). */
+export interface OpenContent {
+  contentHash: string;
+  contentKind: string;
 }
 
 /** POST /api/spreadsheets/:id/open */
-export function openSpreadsheet(id: number): Promise<OpenResponse> {
-  return request<OpenResponse>(`/spreadsheets/${id}/open`, { method: 'POST', body: '{}' });
+export function openSpreadsheet(id: number, content?: OpenContent): Promise<OpenResponse> {
+  return request<OpenResponse>(`/spreadsheets/${id}/open`, {
+    method: 'POST',
+    body: JSON.stringify(content ? { contentHash: content.contentHash, contentKind: content.contentKind } : {}),
+  });
+}
+
+export interface ActivityResponse {
+  from: string;
+  to: string;
+  today: string;
+  days: Array<{ date: string; count: number }>;
+}
+
+/** GET /api/activity — per-day valid content updates (heatmap buckets). */
+export function fetchActivity(from?: string, to?: string): Promise<ActivityResponse> {
+  const query = from || to ? `?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}` : '';
+  return request<ActivityResponse>(`/activity${query}`);
 }
 
 /** POST /api/spreadsheets/:id/reveal (local server only) */

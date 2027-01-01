@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import {
   ApiError,
   deleteSpreadsheet,
+  fetchActivity,
   fetchJobs,
   fetchSpreadsheets,
   importBackup,
@@ -10,12 +11,14 @@ import {
   verifyLocations,
   type ListResponse,
 } from './lib/api';
+import { prepareContentHash } from './lib/contentHash';
 import { DEFAULT_LAYOUT, STORAGE_KEYS, TOAST_DURATION, defaultTabFor, viewTitle } from './lib/constants';
 import { copyText, exportBackupDownload, exportCsvDownload, normalizeBackupItem, parseBackupText } from './lib/download';
 import { buildWorkspaceLink } from './lib/link';
 import { useWorkspace } from './lib/hooks';
 import { buildJobStyles, sanitizeFilters, selectRows, summarize } from './lib/selectors';
 import type {
+  ActivityDay,
   DrawerSection,
   FilterState,
   Job,
@@ -31,6 +34,7 @@ import type {
 import { TopBar } from './components/TopBar';
 import { PageHeader } from './components/PageHeader';
 import { KpiCard } from './components/KpiCard';
+import { ActivityHeatmap } from './components/ActivityHeatmap';
 import { CalendarClockCard } from './components/CalendarClockCard';
 import Loader from './components/kokonutui/loader';
 import DotField from './components/kokonutui/dot-field';
@@ -113,6 +117,7 @@ export default function App() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetHoldOpen, setResetHoldOpen] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
+  const [activity, setActivity] = useState<ActivityDay[]>([]);
   const [now, setNow] = useState(() => Date.now());
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -171,6 +176,15 @@ export default function App() {
     }
   }, [showToast]);
 
+  const reloadActivity = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetchActivity();
+      setActivity(res.days);
+    } catch {
+      /* the heatmap keeps the last known buckets; the list stays usable */
+    }
+  }, []);
+
   // Load data only after a workspace id exists; a workspace switch (link / reset) reloads from
   // scratch and drops stale selection/modal state from the previous workspace.
   useEffect(() => {
@@ -186,10 +200,12 @@ export default function App() {
     setPendingImport(null);
     setJobsOpen(false);
     setDrawer(null);
+    setActivity([]);
     initialSelectDoneRef.current = false;
     pendingSelectRef.current = null;
     void reload({ initial: true });
-  }, [workspaceReady, workspaceId, reload]);
+    void reloadActivity();
+  }, [workspaceReady, workspaceId, reload, reloadActivity]);
 
   // ---------------------------------------------------------------- derived data
   const jobStyles = useMemo(() => buildJobStyles(items), [items]);
@@ -324,7 +340,17 @@ export default function App() {
     busyOpenRef.current = true;
     setSelectedId(item.id);
     try {
+      // Fingerprint the file content BEFORE recording the open (the browser can read the bytes:
+      // the public sheet export for links, or the local file when granted access). The server
+      // compares it with the last stored revision: only a changed hash counts as a heatmap update.
+      const readContent = async () => {
+        const content = await prepareContentHash(item);
+        return content ? { contentHash: content.contentHash, contentKind: content.contentKind } : undefined;
+      };
+
       if (item.sourceType === 'link') {
+        // Open the tab synchronously inside the click handler so pop-up blockers allow it; the
+        // content fingerprint is only computed afterwards, before recording the open.
         let win: Window | null = null;
         try {
           win = window.open(item.locationPath, '_blank');
@@ -343,17 +369,19 @@ export default function App() {
               : 'Tab baru diblokir browser. Izinkan pop-up untuk membuka link ini.',
           );
         }
-        const res = await openSpreadsheet(item.id);
+        const res = await openSpreadsheet(item.id, await readContent());
         setItems((prev) => prev.map((it) => (it.id === res.item.id ? res.item : it)));
         await reload();
+        if (res.activity?.valid) void reloadActivity();
         return;
       }
 
       setOpeningId(item.id);
-      const res = await openSpreadsheet(item.id);
+      const res = await openSpreadsheet(item.id, await readContent());
       setItems((prev) => prev.map((it) => (it.id === res.item.id ? res.item : it)));
       showToast('success', `Membuka ${item.name}…`);
       await reload();
+      if (res.activity?.valid) void reloadActivity();
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'FILE_NOT_FOUND') {
@@ -375,7 +403,7 @@ export default function App() {
       setOpeningId(null);
       busyOpenRef.current = false;
     }
-  }, [reload, showToast]);
+  }, [reload, reloadActivity, showToast]);
 
   const handleCopy = useCallback(async (item: SpreadsheetItem) => {
     const ok = await copyText(item.locationPath);
@@ -685,6 +713,8 @@ export default function App() {
           activeJob={filters.job}
           onJobChip={(job) => setFilters((prev) => ({ ...prev, job: prev.job === job ? '' : job }))}
         />
+
+        <ActivityHeatmap days={activity} today={now} />
 
         <CalendarClockCard />
       </div>

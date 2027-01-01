@@ -61,6 +61,46 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Shared panel + heatmap tokens. The app is dark-only today (`.dark` on <html>), but every
+     token below is defined per theme so a future light mode only has to flip the variables. */
+  --panel-bg: #1c2022;
+  --panel-solid: #1c2022;
+  --panel-border: rgba(255, 255, 255, 0.07);
+  --panel-border-hover: rgba(255, 255, 255, 0.14);
+  --panel-highlight: rgba(255, 255, 255, 0.04);
+  --lime-soft: rgba(180, 255, 41, 0.1);
+  --lime-ring: rgba(180, 255, 41, 0.24);
+  --heat-accent: var(--lime);
+  --heat-ink: #f4f5f7;
+  --heat-outside: #4b5563;
+  --heat-today: #ffffff;
+  /* Heatmap scale: 0 = no valid update (quiet), 1–4 = brighter with more updates. */
+  --heat-0: #23272a;
+  --heat-1: #3d5a1e;
+  --heat-2: #66951f;
+  --heat-3: #93d126;
+  --heat-4: #b4ff29;
+}
+
+/* Light theme tokens (used when a `.light` class is placed on <html>). */
+html.light {
+  --panel-bg: #ffffff;
+  --panel-solid: #ffffff;
+  --panel-border: rgba(17, 20, 21, 0.1);
+  --panel-border-hover: rgba(17, 20, 21, 0.2);
+  --panel-highlight: rgba(255, 255, 255, 0.6);
+  --lime-soft: rgba(110, 168, 12, 0.1);
+  --lime-ring: rgba(110, 168, 12, 0.3);
+  --heat-accent: #4f7f0a;
+  --heat-ink: #3a4308;
+  --heat-outside: #c7ccd2;
+  --heat-today: #111415;
+  --heat-0: #e8ebed;
+  --heat-1: #d9f3b4;
+  --heat-2: #b5e56b;
+  --heat-3: #8bd12f;
+  --heat-4: #5ea80f;
 }
 
 *,
@@ -671,22 +711,405 @@ button:disabled {
   font-weight: 500;
 }
 
-/* ---------------------------------------------------------------- summary row (KPI + calendar) */
+/* ---------------------------------------------------------------- summary row (KPI stack + heatmap + clock) */
 .summary-row {
   position: relative;
   z-index: 9;
   flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 14px;
+  grid-template-columns: minmax(252px, 300px) minmax(0, 1fr) minmax(300px, 360px);
+  align-items: stretch;
+  gap: 12px;
 }
 
-/* KPI card keeps its compact three-row layout (KPI row, bars, job chips). */
-.summary-row > .kpi-card {
-  height: 122px;
-  min-height: 122px;
+/* ---------------------------------------------------------------- stacked KPI cards (left panel) */
+.kpi-stack {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(74px, auto));
+  gap: 8px;
 }
+
+.kpi-tile {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 12px 10px 11px;
+  border-radius: 18px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  box-shadow: inset 0 1px 0 var(--panel-highlight);
+  overflow: hidden;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.kpi-tile::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(180deg, var(--lime), rgba(180, 255, 41, 0.15));
+  opacity: 0.85;
+}
+
+.kpi-tile:hover {
+  border-color: var(--panel-border-hover);
+}
+
+.kpi-tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lime-soft);
+  color: var(--heat-accent);
+  box-shadow: inset 0 0 0 1px var(--lime-ring);
+}
+
+.kpi-tile-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kpi-tile .kpi-label {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--sf-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-tile .kpi-value {
+  margin-top: 0;
+  font-family: var(--font-ui);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  line-height: 28px;
+  color: var(--white);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-tile .kpi-value.is-compact {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+
+.kpi-tile-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 120px;
+}
+
+.kpi-job {
+  max-width: 100%;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 12px;
+  text-transform: uppercase;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-tile-avatars {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kpi-tile-avatars .job-chip {
+  box-shadow: 0 0 0 2px var(--panel-solid);
+}
+
+.kpi-tile-avatars .job-chip.is-active {
+  box-shadow:
+    0 0 0 2px var(--panel-solid),
+    0 0 0 3.5px var(--lime);
+}
+
+.kpi-tile-avatars .kpi-chips-more {
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- activity heatmap (middle panel) */
+.activity-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border-radius: 20px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  box-shadow: inset 0 1px 0 var(--panel-highlight);
+  overflow: hidden;
+}
+
+.activity-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.activity-head-main {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.activity-label {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  line-height: 14px;
+  color: var(--sf-muted);
+  white-space: nowrap;
+}
+
+.activity-label i {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+.activity-month {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 16px;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-nav {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.activity-arrow,
+.activity-today {
+  height: 24px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.activity-arrow {
+  width: 24px;
+  padding: 0;
+}
+
+.activity-today {
+  padding: 0 9px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--lime);
+  border-color: var(--lime-ring);
+  background: var(--lime-soft);
+}
+
+.activity-arrow:hover,
+.activity-today:hover {
+  background: var(--card-hover);
+  color: var(--white);
+  border-color: var(--panel-border-hover);
+}
+
+.heatmap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.heatmap-weekdays,
+.heatmap-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.heatmap-weekday {
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+  color: var(--sf-muted);
+  letter-spacing: 0.2px;
+}
+
+.heatmap-week {
+  flex: 1 1 0;
+  min-height: 24px;
+}
+
+.heat-cell {
+  --heat: var(--heat-0);
+  position: relative;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--heat);
+  color: var(--heat-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 0.22s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+
+.heat-cell.is-l0 { --heat: var(--heat-0); }
+.heat-cell.is-l1 { --heat: var(--heat-1); }
+.heat-cell.is-l2 { --heat: var(--heat-2); }
+.heat-cell.is-l3 { --heat: var(--heat-3); }
+.heat-cell.is-l4 { --heat: var(--heat-4); }
+
+.heat-cell.is-outside {
+  background: transparent;
+  color: var(--heat-outside);
+  cursor: default;
+  pointer-events: none;
+}
+
+.heat-cell:not(.is-outside):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px var(--panel-border-hover);
+}
+
+.heat-cell.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--heat-today);
+}
+
+.heat-cell.is-selected {
+  box-shadow:
+    0 0 0 2px var(--panel-solid),
+    0 0 0 3.5px var(--lime);
+}
+
+.heat-cell.is-future:not(.is-outside) {
+  color: var(--heat-outside);
+}
+
+.heat-day {
+  pointer-events: none;
+}
+
+.activity-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.activity-total {
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--sf-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-legend {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--sf-muted);
+  white-space: nowrap;
+}
+
+.heat-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--heat-0);
+}
+
+.heat-swatch.is-l1 { background: var(--heat-1); }
+.heat-swatch.is-l2 { background: var(--heat-2); }
+.heat-swatch.is-l3 { background: var(--heat-3); }
+.heat-swatch.is-l4 { background: var(--heat-4); }
 
 /* ---------------------------------------------------------------- KPI card */
 .kpi-card {
@@ -1006,10 +1429,11 @@ button:disabled {
 /* ---------------------------------------------------------------- calendar + clock widget */
 .calendar-card {
   position: relative;
-  width: 420px;
-  max-width: 100%;
-  height: 122px;
-  padding: 12px 16px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 14px 16px;
+  /* The calendar popover hangs below the card: never clip it. */
   overflow: visible;
 }
 
@@ -1021,6 +1445,7 @@ button:disabled {
   position: relative;
   width: 100%;
   height: 100%;
+  min-height: 94px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -5775,13 +6200,23 @@ button:disabled {
 }
 
 /* ---------------------------------------------------------------- responsive layout */
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
+  .summary-row {
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+  }
+
+  .summary-row > .calendar-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
   .summary-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
-  .calendar-card {
+  .summary-row > .calendar-card {
     grid-column: auto;
   }
 }
@@ -5892,8 +6327,8 @@ button:disabled {
     gap: 10px;
   }
 
-  .kpi-card {
-    padding: 0 14px 9px;
+  .calendar-card {
+    height: auto;
   }
 
   .ready-card {

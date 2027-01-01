@@ -9,6 +9,11 @@ export type LocationStatus = 'ok' | 'link' | 'unchecked' | 'missing';
 export type LayoutMode = 'grid' | 'list';
 export type Priority = 'urgent' | 'penting' | 'biasa' | 'nanti';
 export type ToastKind = 'success' | 'error' | 'info';
+/** One heatmap bucket: local calendar day (`YYYY-MM-DD`) and its valid content-update count. */
+export interface ActivityDay {
+  date: string;
+  count: number;
+}
 export type DrawerSection = 'activity' | 'data' | 'about';
 
 /** Public API shape (camelCase) returned by every /api/spreadsheets* route. */
@@ -22,6 +27,12 @@ export interface SpreadsheetItem {
   driveFileId: string | null;
   tags: string[];
   todos: TodoItem[];
+  /** Last content fingerprint the server recorded for this entry (null = never seen). */
+  contentHash?: string | null;
+  /** Fingerprint source: sheet / text / binary / link. */
+  contentKind?: string | null;
+  /** Running count of valid content updates (opened AND hash changed). */
+  contentUpdates?: number;
   priority: Priority;
   locationStatus: LocationStatus;
   fileExt: string;

@@ -20,6 +20,7 @@ const backend = vi.hoisted(() => ({
   initCalls: 0,
   nextInitId: null as string | null,
   lastWorkspace: '' as string,
+  activity: [] as Array<{ date: string; count: number }>,
   nextId: 100,
   nextJobId: 1,
   calls: {
@@ -99,6 +100,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         .sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
       return { jobs };
     }),
+    fetchActivity: vi.fn(async () => ({ from: '2026-01-01', to: '2026-12-31', today: '2026-12-29', days: backend.activity })),
     createJob: vi.fn(async (raw: string) => {
       const name = validateJobName(raw);
       const existing = backend.jobs.find((j) => j.name.toLowerCase() === name.toLowerCase());
@@ -227,6 +229,7 @@ beforeEach(() => {
   backend.initCalls = 0;
   backend.nextInitId = null;
   backend.lastWorkspace = '';
+  backend.activity = [];
   backend.nextId = 100;
   backend.calls = { create: [], update: [], remove: [], verify: 0, jobs: [] };
   window.localStorage.clear();
@@ -248,7 +251,8 @@ async function renderApp() {
   window.localStorage.setItem('sheetfinder.workspace.v1', JSON.stringify({ id: '00000000-0000-4000-8000-000000000001' }));
   const utils = render(<App />);
   await waitFor(() => expect(screen.getByRole('region', { name: 'Ringkasan KPI' })).toBeInTheDocument());
-  await waitFor(() => expect(screen.getAllByRole('article').length).toBeGreaterThan(0));
+  // The stats row holds three stacked KPI tiles, the activity heatmap and the calendar card.
+  await waitFor(() => expect(document.querySelectorAll('.kpi-tile').length).toBe(3));
   // The very first successful load auto-selects the top row in an effect.
   await waitFor(() => expect(document.querySelectorAll('.card.is-selected, .row.is-selected')).toHaveLength(1));
   return utils;
@@ -275,15 +279,44 @@ describe('App — initial load and views', () => {
     expect(document.querySelector('.app-shell')).not.toBeNull();
   });
 
+  it('renders the Activity Heatmap with one cell per calendar day and valid-update buckets', async () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const key = (d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const other = now.getDate() === 15 ? 16 : 15;
+    backend.activity = [
+      { date: key(now.getDate()), count: 3 },
+      { date: key(other), count: 1 },
+    ];
+    await renderApp();
+    const heat = screen.getByRole('region', { name: 'Heatmap aktivitas' });
+    expect(within(heat).getAllByRole('gridcell').filter((c) => c.getAttribute('aria-disabled') !== 'true')).toHaveLength(daysInMonth);
+    const todayCell = heat.querySelector('.heat-cell.is-today') as HTMLElement;
+    expect(todayCell).toHaveAttribute('data-count', '3');
+    expect(todayCell).toHaveAttribute('data-level', '4');
+    const otherCell = heat.querySelector(`[data-date="${key(other)}"]`) as HTMLElement;
+    expect(otherCell).toHaveAttribute('data-count', '1');
+    expect(otherCell).toHaveAttribute('data-level', '1');
+    expect(heat.querySelector('.activity-total')?.textContent).toBe('4 update isi file');
+    // Days without valid updates stay at level 0 (never lit).
+    expect(heat.querySelectorAll('.heat-cell.is-l0:not(.is-outside)')).toHaveLength(daysInMonth - 2);
+  });
+
   it('loads the catalog, shows per-view KPIs and the calendar widget, and selects the top card once', async () => {
     await renderApp();
     expect(screen.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeInTheDocument();
-    expect(screen.getAllByRole('article')).toHaveLength(11);
+    await waitFor(() => expect(document.querySelectorAll('article.card')).toHaveLength(11));
+    expect(document.querySelectorAll('article.kpi-tile')).toHaveLength(3);
     expect(kpiValues()).toEqual([
       { label: 'Total Spreadsheet', value: '11' },
-      { label: 'File Lokal', value: '7' },
+      { label: 'File Cloud', value: '7' },
       { label: 'Link Online', value: '4' },
     ]);
+    // Middle panel: the activity heatmap lists every calendar day of the displayed month.
+    expect(screen.getByRole('region', { name: 'Heatmap aktivitas' })).toBeInTheDocument();
+    expect(document.querySelectorAll('.heat-cell:not(.is-outside)')).toHaveLength(31);
 
     // The old readiness + Jam Kerja cards are gone; only the calendar & clock card remains beside KPI.
     expect(screen.queryByText('Kesiapan Koleksi')).toBeNull();
@@ -321,7 +354,7 @@ describe('App — initial load and views', () => {
 
     await user.click(screen.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Link Online', level: 1 })).toBeInTheDocument());
-    expect(screen.getAllByRole('article')).toHaveLength(4);
+    expect(document.querySelectorAll('article.card')).toHaveLength(4);
     expect(kpiValues()).toEqual([
       { label: 'Total Link', value: '4' },
       { label: 'Google Sheets', value: '3' },
@@ -333,7 +366,7 @@ describe('App — initial load and views', () => {
     await user.click(screen.getByRole('button', { name: 'Cloud' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Cloud Drive', level: 1 })).toBeInTheDocument());
     // Only cloud storage links: fixture has a single OneDrive link; Google Sheets links are excluded.
-    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(document.querySelectorAll('article.card')).toHaveLength(1);
     expect(document.querySelector('.card .card-name')?.textContent).toBe('Produksi Bulanan');
     expect(screen.getByLabelText('Tipe OneDrive')).toBeInTheDocument();
     expect(kpiValues()).toEqual([
@@ -347,7 +380,7 @@ describe('App — initial load and views', () => {
     await waitFor(() => expect(kpiValues()[0]).toEqual({ label: 'Ditampilkan (maks 10)', value: '9' }));
     expect(kpiValues()[1]).toEqual({ label: 'Total Dibuka', value: '26' });
     expect(kpiValues()[2]).toEqual({ label: 'Rata-rata Dibuka', value: '2,9×' });
-    expect(screen.getAllByRole('article')).toHaveLength(9);
+    expect(document.querySelectorAll('article.card')).toHaveLength(9);
     // In Sering Dibuka the sort is locked: the trigger says so and every menu option is disabled.
     expect(screen.getByRole('button', { name: /Sering Dibuka, terkunci/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Sering Dibuka, terkunci/ }));
@@ -362,7 +395,7 @@ describe('App — initial load and views', () => {
 
     await user.click(screen.getByRole('button', { name: 'Semua' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Semua Spreadsheet', level: 1 })).toBeInTheDocument());
-    expect(screen.getAllByRole('article')).toHaveLength(11);
+    expect(document.querySelectorAll('article.card')).toHaveLength(11);
   });
 
   it('toggles Grid/List and remembers the layout in localStorage', async () => {
@@ -402,7 +435,7 @@ describe('App — filters, tabs and empty state', () => {
     await user.clear(search);
     await user.type(search, 'zzz-tidak-ada');
     expect(await screen.findByText('Tidak ada spreadsheet yang cocok')).toBeInTheDocument();
-    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(document.querySelectorAll('article.card')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Ekspor CSV' })).toBeDisabled();
 
     await user.click(within(document.querySelector('.empty') as HTMLElement).getByRole('button', { name: 'Reset filter' }));

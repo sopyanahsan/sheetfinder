@@ -24,7 +24,7 @@ const LINK_ONE = 'https://onedrive.live.com/x/Produksi/produksi-bulanan.xlsx';
 const LINK_OTHER = 'https://example.com/files/budget.xlsx';
 
 /** Spins up the real app against a fresh PGlite database with fake filesystem checks + a recording launcher. */
-async function makeTestApp(t, { existing = [], slow = [], launchOk = true, verifyOptions = {}, verifyLocal = true } = {}) {
+async function makeTestApp(t, { existing = [], slow = [], launchOk = true, verifyOptions = {}, verifyLocal = true, readLocalContent = null, readOnlineContent = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sheetfinder-test-'));
   const existingKeys = new Set(existing.map((p) => p.toLowerCase()));
   const slowKeys = new Set(slow.map((p) => p.toLowerCase()));
@@ -65,6 +65,8 @@ async function makeTestApp(t, { existing = [], slow = [], launchOk = true, verif
       ...verifyOptions,
       checkOptions: { existsSync: fakeExistsSync, stat: fakeStat, ...(verifyOptions.checkOptions || {}) },
     },
+    ...(readLocalContent ? { readLocalContent } : {}),
+    ...(readOnlineContent ? { readOnlineContent } : {}),
   });
   // Register the two workspaces used by the API tests (posts through the public init route).
   const server = appObj.app.listen(0, '127.0.0.1');
@@ -1037,4 +1039,125 @@ test('unknown endpoints, malformed JSON and oversized payloads use the API error
   const huge = await req(base, 'POST', '/api/spreadsheets', JSON.stringify({ name: 'x'.repeat(1_100_000) }));
   assert.equal(huge.status, 413);
   assert.equal(huge.json.error.code, 'PAYLOAD_TOO_LARGE');
+});
+
+
+// ---------------------------------------------------------------- content-change activity (heatmap)
+test('activity: an open counts as a valid content update only when its content hash changes', async (t) => {
+  const { base } = await makeTestApp(t);
+  const created = await req(base, 'POST', '/api/spreadsheets', validLink({ name: 'Heatmap link', locationPath: LINK_OTHER }));
+  assert.equal(created.status, 201);
+  const id = created.json.id;
+  assert.equal(created.json.contentUpdates, 0);
+  assert.equal(created.json.contentHash, null);
+
+  // Open without a fingerprint: counted as an open only, never as a content update.
+  const plain = await req(base, 'POST', `/api/spreadsheets/${id}/open`, {});
+  assert.equal(plain.status, 200);
+  assert.equal(plain.json.contentChanged, false);
+  assert.equal(plain.json.activity.valid, false);
+  assert.equal(plain.json.item.openCount, 1);
+  assert.equal(plain.json.item.contentUpdates, 0);
+
+  // First fingerprint: content changed (never seen before) -> valid update + open.
+  const first = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'hash-v1', contentKind: 'sheet' });
+  assert.equal(first.json.contentChanged, true);
+  assert.equal(first.json.activity.valid, true);
+  assert.equal(first.json.item.openCount, 2);
+  assert.equal(first.json.item.contentUpdates, 1);
+  assert.equal(first.json.item.contentHash, 'hash-v1');
+
+  // Same hash again: opening without changing content must NOT count.
+  const same = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'hash-v1', contentKind: 'sheet' });
+  assert.equal(same.json.contentChanged, false);
+  assert.equal(same.json.activity.valid, false);
+  assert.equal(same.json.item.openCount, 3);
+  assert.equal(same.json.item.contentUpdates, 1);
+
+  // Malformed hashes are ignored (open still recorded, no update).
+  const bad = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'bad hash!!' });
+  assert.equal(bad.json.contentChanged, false);
+  assert.equal(bad.json.item.openCount, 4);
+  assert.equal(bad.json.item.contentUpdates, 1);
+
+  // New hash: valid update again.
+  const second = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'hash-v2', contentKind: 'sheet' });
+  assert.equal(second.json.contentChanged, true);
+  assert.equal(second.json.item.openCount, 5);
+  assert.equal(second.json.item.contentUpdates, 2);
+  assert.equal(second.json.item.contentHash, 'hash-v2');
+
+  // GET /api/activity: default range ends today and the day bucket holds exactly 2 valid updates.
+  const all = await req(base, 'GET', '/api/activity');
+  assert.equal(all.status, 200);
+  assert.equal(all.json.to, '2026-12-29');
+  assert.equal(all.json.from, '2025-12-29');
+  assert.equal(all.json.days.length, 366);
+  const today = all.json.days.find((d) => d.date === '2026-12-29');
+  assert.equal(today.count, 2);
+  assert.equal(all.json.days.filter((d) => d.count > 0).length, 1);
+  assert.ok(all.json.days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.count >= 0));
+
+  const range = await req(base, 'GET', '/api/activity?from=2026-12-29&to=2026-12-29');
+  assert.deepEqual(range.json.days, [{ date: '2026-12-29', count: 2 }]);
+
+  // Workspaces are isolated: another workspace sees an empty heatmap.
+  const other = await req(base, 'GET', '/api/activity', undefined, { workspace: WS_B });
+  assert.equal(other.json.days.every((d) => d.count === 0), true);
+
+  // Invalid range is rejected, and the endpoint requires the workspace header.
+  const badRange = await req(base, 'GET', '/api/activity?from=2026-12-30&to=2026-12-29');
+  assert.equal(badRange.status, 422);
+  assert.equal(badRange.json.error.code, 'INVALID_RANGE');
+  const noHeader = await req(base, 'GET', '/api/activity', undefined, { workspace: null });
+  assert.equal(noHeader.status, 400);
+});
+
+test('activity: server-side fingerprints (online export + local file baseline) drive the same rule', async (t) => {
+  let online = { hash: 'srv-online-1', kind: 'sheet', summary: 'Isi spreadsheet berubah' };
+  let localHash = { hash: 'loc-1', kind: 'text', summary: 'Isi file teks berubah' };
+  const localPath = 'C:/Data/Kerja/aktivitas.xlsx';
+  const { base } = await makeTestApp(t, {
+    existing: [localPath],
+    readOnlineContent: async () => online,
+    readLocalContent: async () => localHash,
+  });
+
+  // Online link: the server reads the public export when the browser sends no hash.
+  const link = await req(base, 'POST', '/api/spreadsheets', validLink({ name: 'Sheets server', locationPath: LINK_GS }));
+  assert.equal(link.status, 201);
+  const o1 = await req(base, 'POST', `/api/spreadsheets/${link.json.id}/open`, {});
+  assert.equal(o1.json.contentChanged, true);
+  assert.equal(o1.json.item.contentUpdates, 1);
+  online = { hash: 'srv-online-1', kind: 'sheet', summary: '' };
+  const o2 = await req(base, 'POST', `/api/spreadsheets/${link.json.id}/open`, {});
+  assert.equal(o2.json.contentChanged, false);
+  assert.equal(o2.json.item.openCount, 2);
+  assert.equal(o2.json.item.contentUpdates, 1);
+  online = { hash: 'srv-online-2', kind: 'sheet', summary: '' };
+  const o3 = await req(base, 'POST', `/api/spreadsheets/${link.json.id}/open`, {});
+  assert.equal(o3.json.contentChanged, true);
+  assert.equal(o3.json.item.openCount, 3);
+  assert.equal(o3.json.item.contentUpdates, 2);
+
+  // Local file on a server that can read the disk: the baseline is stored when the entry is added
+  // (no update counted); only a later open with a DIFFERENT hash bumps the heatmap.
+  const local = await req(base, 'POST', '/api/spreadsheets', validLocal({ name: 'Lokal aktivitas', locationPath: localPath }));
+  assert.equal(local.status, 201);
+  const l1 = await req(base, 'POST', `/api/spreadsheets/${local.json.id}/open`, {});
+  assert.equal(l1.json.contentChanged, false);
+  assert.equal(l1.json.item.openCount, 1);
+  assert.equal(l1.json.item.contentUpdates, 0);
+  localHash = { hash: 'loc-2', kind: 'text', summary: '' };
+  const l2 = await req(base, 'POST', `/api/spreadsheets/${local.json.id}/open`, {});
+  assert.equal(l2.json.contentChanged, true);
+  assert.equal(l2.json.item.openCount, 2);
+  assert.equal(l2.json.item.contentUpdates, 1);
+  const l3 = await req(base, 'POST', `/api/spreadsheets/${local.json.id}/open`, {});
+  assert.equal(l3.json.contentChanged, false);
+  assert.equal(l3.json.item.openCount, 3);
+  assert.equal(l3.json.item.contentUpdates, 1);
+
+  const activity = await req(base, 'GET', '/api/activity?from=2026-12-29&to=2026-12-29');
+  assert.deepEqual(activity.json.days, [{ date: '2026-12-29', count: 3 }]);
 });

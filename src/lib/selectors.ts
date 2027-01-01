@@ -288,6 +288,8 @@ export interface KpiItem {
   label: string;
   value: number | string;
   color?: string;
+  /** Job context shown under the value (the dominant job of the entries this KPI counts). */
+  job?: string;
 }
 
 export interface JobBar {
@@ -363,9 +365,11 @@ export function kpisFor(view: ViewId, list: SpreadsheetItem[], _info: { healthy:
       ];
     case 'all':
     default:
+      // Second card is labelled "File Cloud" (was "File Lokal"): same number and job context,
+      // counting the catalogued file entries (everything that is not an online link).
       return [
         { label: 'Total Spreadsheet', value: n },
-        { label: 'File Lokal', value: count((it) => it.sourceType === 'local') },
+        { label: 'File Cloud', value: count((it) => it.sourceType === 'local') },
         { label: 'Link Online', value: count((it) => it.sourceType === 'link') },
       ];
   }
@@ -409,6 +413,37 @@ export function summarize(view: ViewId, dataset: SpreadsheetItem[], jobStyles: R
   const otherJobs = Math.max(0, jobs.length - chips.length);
   const readiness = readinessOf(doneTotal, n);
   const tabs = tabCountsOf(dataset);
+  // Job context per KPI (the most common job among the entries that KPI counts), so the helper
+  // text under each stacked card always describes the number next to it.
+  const dominantJob = (list: SpreadsheetItem[]): string | undefined => {
+    const counts = new Map<string, number>();
+    for (const it of list) counts.set(it.job, (counts.get(it.job) ?? 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], 'id'))[0];
+    return top?.[0];
+  };
+  const kpiMatches: Array<(it: SpreadsheetItem) => boolean> = view === 'link'
+    ? [
+        (it) => it.sourceType === 'link',
+        (it) => it.sourceType === 'link' && detectLinkKind(it.locationPath) === 'gs',
+        (it) => it.sourceType === 'link' && detectLinkKind(it.locationPath) !== 'gs',
+      ]
+    : view === 'cloud'
+      ? [
+          () => true,
+          (it) => it.sourceType === 'link' && cloudFamilyOf(it.locationPath) === 'google',
+          (it) => it.sourceType === 'link' && cloudFamilyOf(it.locationPath) !== 'google',
+        ]
+      : view === 'frequent'
+        ? [() => true, (it) => it.openCount > 0, () => true]
+        : [
+            () => true,
+            (it) => it.sourceType === 'local',
+            (it) => it.sourceType === 'link',
+          ];
+  const kpis = kpisFor(view, dataset, health).map((k, i) => {
+    const job = dominantJob(dataset.filter(kpiMatches[i] ?? (() => true)));
+    return job ? { ...k, job } : k;
+  });
 
   return {
     n,
@@ -424,7 +459,7 @@ export function summarize(view: ViewId, dataset: SpreadsheetItem[], jobStyles: R
     unchecked: health.unchecked,
     mini: { local, link, missing: health.missing },
     tabs,
-    kpis: kpisFor(view, dataset, health),
+    kpis,
     openSum,
   };
 }
