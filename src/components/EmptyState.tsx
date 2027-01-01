@@ -93,11 +93,7 @@ export function EmptyState({ kind, view, onReset, onAdd, onShowAll, onRetry }: E
       icon: <FileSpreadsheet size={28} strokeWidth={1.7} aria-hidden="true" />,
       tone: 'neutral',
       title: 'Belum ada spreadsheet tercatat',
-      desc: (
-        <>
-          Jalankan <code className="empty-code">npm run seed</code> untuk mengisi data contoh, atau tambah spreadsheet pertama kamu.
-        </>
-      ),
+      desc: 'Tambahkan spreadsheet pertama Anda untuk mulai mengelola dan mengakses semua link kerja dalam satu tempat.',
       actions: (
         <button
           type="button"
