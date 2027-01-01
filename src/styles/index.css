@@ -1651,6 +1651,33 @@ button:disabled {
   color: var(--ink);
 }
 
+/* Kokonut UI Dot Field as the panel background: dots fill the space around the cards, while
+   each file-link card/row keeps its solid surface above the field. */
+.panel.panel-dot-field {
+  align-items: stretch;
+  justify-content: flex-start;
+  background: var(--light);
+  color: var(--ink);
+}
+
+.panel.panel-dot-field > div[aria-hidden="true"] {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.panel.panel-dot-field > .panel-body,
+.panel.panel-dot-field > .panel-top {
+  z-index: 1;
+}
+
+.panel.panel-dot-field > .panel-top {
+  z-index: 3;
+}
+
+.panel.panel-dot-field canvas {
+  display: block;
+}
+
 .panel-top {
   position: relative;
   flex: none;
@@ -2577,11 +2604,32 @@ button:disabled {
 
 /* ---------------------------------------------------------------- empty states & skeleton */
 .empty {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   padding-top: 56px;
+}
+
+/* Soft light halo so text stays readable over the Dot Field background. */
+.empty::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  width: min(680px, 92%);
+  height: 320px;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(244, 245, 247, 0.94) 0%,
+    rgba(244, 245, 247, 0.66) 42%,
+    rgba(244, 245, 247, 0) 74%
+  );
+  z-index: -1;
+  pointer-events: none;
 }
 
 .empty-icon {

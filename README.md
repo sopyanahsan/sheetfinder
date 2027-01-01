@@ -225,6 +225,7 @@ Komponen UI tambahan diambil dari [Kokonut UI](https://kokonutui.com) (registry 
 - MCP server `kokonutui` (`https://kokonutui.com/mcp`, Streamable HTTP tanpa auth) terdaftar di konfigurasi global OpenCode; bisa mencari komponen dengan `search_components` / `get_component`.
 - Splash loader yang sedang dipakai (`src/components/kokonutui/loader.tsx` + CSS `.sf-loader*`) adalah port CSS dari komponen `loader` Kokonut agar tidak bergantung pada utility class; registry tetap bisa dipakai untuk komponen berikutnya.
 - `src/components/kokonutui/empty-state.tsx` dipasang lewat `npx shadcn@latest add @kokonutui/empty-state` (menambah dependency `motion`). Empty state database di `src/components/EmptyState.tsx` memakai ilustrasi kartu kipas + animasi spring/reveal bergaya komponen tersebut, dengan struktur, teks, `role="status"`, dan aksi yang sama; empty state view/filter/error tidak diubah.
+- `src/components/kokonutui/dot-field.tsx` dipasang lewat `npx shadcn@latest add @kokonutui/dot-field` dan dipakai sebagai latar panel daftar (`.panel.panel-dot-field`): kanvas halftone interaktif (dot bergerak mengikuti pointer, klik latar mengirim riak) tampil di area sekitar kartu/baris; kotak file link (`.card`/`.row`) tetap solid di atasnya. Empty state diberi halo lembut agar teks tetap terbaca.
 
 ## Struktur proyek
 
