@@ -25,7 +25,7 @@ interface ApiItem {
   openCount: number;
   lastOpenedAt: string | null;
   locationStatus: string;
-  priority: 'urgent' | 'normal';
+  priority: 'urgent' | 'penting' | 'biasa' | 'nanti';
   todos: Array<{ id: string; text: string; done: boolean }>;
 }
 
@@ -599,7 +599,7 @@ test.describe('SheetFinder', () => {
     await expect(reopened).toHaveCount(0);
   });
 
-  test('badge urgent: tandai file penting di formulir tambah lalu ubah ke Biasa dari popup detail', async ({ page, request }) => {
+  test('badge prioritas: 4 level di formulir tambah lalu ubah dari popup detail', async ({ page, request }) => {
     await gotoSeeded(page);
     await waitForReady(page);
 
@@ -608,7 +608,11 @@ test.describe('SheetFinder', () => {
     await add.getByLabel('Nama spreadsheet').fill('E2E Prioritas');
     await add.getByLabel('Pekerjaan / proyek').fill('Anggaran 2027');
     await add.getByLabel('Link spreadsheet').fill('https://example.com/e2e-prioritas');
-    await expect(add.getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(add.getByRole('button', { name: 'Urgent' })).toBeVisible();
+    await expect(add.getByRole('button', { name: 'Penting' })).toBeVisible();
+    await expect(add.getByRole('button', { name: 'B aja' })).toBeVisible();
+    await expect(add.getByRole('button', { name: 'Ntar lagi' })).toBeVisible();
+    await expect(add.getByRole('button', { name: 'B aja' })).toHaveAttribute('aria-pressed', 'true');
     await add.getByRole('button', { name: 'Urgent' }).click();
     await expect(add.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
     await add.getByRole('button', { name: 'Simpan Spreadsheet' }).click();
@@ -620,22 +624,23 @@ test.describe('SheetFinder', () => {
     let saved = (await listItems(request)).find((it) => it.name === 'E2E Prioritas');
     expect(saved?.priority).toBe('urgent');
 
-    // Popup detail: tandai sudah tidak urgent (Biasa) lalu simpan.
+    // Popup detail: tandai sudah tidak urgent (B aja) lalu simpan.
     await card.click();
     const popup = page.getByRole('dialog', { name: 'E2E Prioritas' });
     await expect(popup).toBeVisible();
-    await expect(popup.locator('.priority-badge[data-priority="urgent"]')).toHaveCount(2);
+    await expect(popup.locator('.detail-head .priority-badge[data-priority="urgent"]')).toHaveCount(1);
     await expect(popup.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
-    await popup.getByRole('button', { name: 'Biasa' }).click();
-    await expect(popup.getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(popup.locator('.priority-badge[data-priority="urgent"]')).toHaveCount(0);
-    await expect(popup.locator('.priority-badge[data-priority="normal"]')).toHaveText('Biasa');
+    await popup.getByRole('button', { name: 'B aja' }).click();
+    await expect(popup.getByRole('button', { name: 'B aja' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(popup.locator('.detail-head .priority-badge[data-priority="urgent"]')).toHaveCount(0);
+    await expect(popup.locator('.detail-head .priority-badge')).toHaveText('B aja');
     await popup.getByRole('button', { name: 'Simpan Perubahan' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('.toast-text')).toHaveText('Perubahan disimpan');
-    await expect(card.locator('.priority-badge')).toHaveCount(0);
+    await expect(card.locator('.priority-badge')).toHaveText('B aja');
+    await expect(card.locator('.priority-badge')).toHaveAttribute('data-priority', 'biasa');
     saved = (await listItems(request)).find((it) => it.name === 'E2E Prioritas');
-    expect(saved?.priority).toBe('normal');
+    expect(saved?.priority).toBe('biasa');
   });
 
   test('Perbaiki membuka mode edit dengan fokus di link', async ({ page }) => {

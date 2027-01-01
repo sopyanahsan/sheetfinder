@@ -365,7 +365,7 @@ test('POST validates input, accepts comma-separated tags, snake_case aliases and
   assert.equal(noTags.status, 201);
   assert.deepEqual(noTags.json.tags, []);
   assert.deepEqual(noTags.json.todos, []);
-  assert.equal(noTags.json.priority, 'normal');
+  assert.equal(noTags.json.priority, 'biasa');
   assert.equal(noTags.json.fileExt, 'link');
   assert.equal(noTags.json.driveFileId, null);
   assert.equal(noTags.json.completeness, 3); // name, job, location; no tag, no todo
@@ -485,7 +485,7 @@ test('PATCH (and PUT alias) updates an entry, keeps unchanged missing paths vali
   const b = await req(base, 'POST', '/api/spreadsheets', validLocal({ name: 'B', locationPath: gone, allowMissing: true }));
   const bId = b.json.id;
   assert.equal(a.json.priority, 'urgent');
-  assert.equal(b.json.priority, 'normal');
+  assert.equal(b.json.priority, 'biasa');
 
   // Same missing path → allowed even without allowMissing.
   const keep = await req(base, 'PATCH', `/api/spreadsheets/${bId}`, validLocal({ name: 'B baru', locationPath: gone, job: 'Job Baru' }));
@@ -494,20 +494,23 @@ test('PATCH (and PUT alias) updates an entry, keeps unchanged missing paths vali
   assert.equal(keep.json.job, 'Job Baru');
   assert.equal(keep.json.locationStatus, 'missing');
   assert.equal(keep.json.openCount, 0);
-  assert.equal(keep.json.priority, 'normal');
+  assert.equal(keep.json.priority, 'biasa');
   // PATCH without priority keeps a previously urgent entry urgent.
   const keepUrgent = await req(base, 'PATCH', `/api/spreadsheets/${a.json.id}`, validLocal({ name: 'A baru', locationPath: good, priority: undefined }));
   assert.equal(keepUrgent.status, 200);
   assert.equal(keepUrgent.json.priority, 'urgent');
-  // PATCH with priority updates the badge state (urgent -> normal / normal -> urgent).
-  const toNormal = await req(base, 'PATCH', `/api/spreadsheets/${a.json.id}`, validLocal({ name: 'A baru', locationPath: good, priority: 'normal' }));
-  assert.equal(toNormal.status, 200);
-  assert.equal(toNormal.json.priority, 'normal');
-  const toUrgent = await req(base, 'PATCH', `/api/spreadsheets/${bId}`, validLocal({ name: 'B baru', locationPath: gone, priority: 'urgent', allowMissing: true }));
-  assert.equal(toUrgent.status, 200);
-  assert.equal(toUrgent.json.priority, 'urgent');
-  // Leave B normal for the rest of this test.
-  await req(base, 'PATCH', `/api/spreadsheets/${bId}`, validLocal({ name: 'B baru', locationPath: gone, priority: 'normal', allowMissing: true }));
+  // PATCH cycles through all four priority levels.
+  for (const level of ['urgent', 'penting', 'biasa', 'nanti']) {
+    const pRes = await req(base, 'PATCH', `/api/spreadsheets/${bId}`, validLocal({ name: 'B baru', locationPath: gone, priority: level, allowMissing: true }));
+    assert.equal(pRes.status, 200);
+    assert.equal(pRes.json.priority, level);
+  }
+  // Legacy priority "normal" is accepted and mapped to "biasa" (B aja).
+  const legacyNormal = await req(base, 'PATCH', `/api/spreadsheets/${a.json.id}`, validLocal({ name: 'A baru', locationPath: good, priority: 'normal' }));
+  assert.equal(legacyNormal.status, 200);
+  assert.equal(legacyNormal.json.priority, 'biasa');
+  // Leave B on the default level for the rest of this test.
+  await req(base, 'PATCH', `/api/spreadsheets/${bId}`, validLocal({ name: 'B baru', locationPath: gone, priority: 'biasa', allowMissing: true }));
 
   // New missing path → 409 unless allowMissing.
   const changed = await req(base, 'PATCH', `/api/spreadsheets/${bId}`, validLocal({ name: 'B baru', locationPath: 'C:/Data/Kerja/lain.xlsx' }));
@@ -769,7 +772,7 @@ test('GET /api/export and POST /api/import: backup envelope and merge-only impor
       { name: 'Link jahat', job: 'X', sourceType: 'link', locationPath: 'ftp://nope' },
       // New link (camelCase) and new existing local file (snake_case) → added.
       { name: 'Baru Link', job: 'Baru', sourceType: 'link', locationPath: 'https://example.com/new-sheet', tags: [' Import ', 'BARU'], notes: 'dari backup', priority: 'urgent', openCount: 4, lastOpenedAt: NOW },
-      { name: 'Baru Lokal', job: 'Baru', location_type: 'local', location: newFile },
+      { name: 'Baru Lokal', job: 'Baru', location_type: 'local', location: newFile, priority: 'normal' },
     ],
   });
   assert.equal(imported.status, 200);
@@ -786,7 +789,7 @@ test('GET /api/export and POST /api/import: backup envelope and merge-only impor
   // Legacy notes in an old backup are imported as a todo item.
   assert.deepEqual(newLink.todos, [{ id: 'legacy-1', text: 'dari backup', done: false }]);
   const newLocal = imported.json.items.find((it) => it.name === 'Baru Lokal');
-  assert.equal(newLocal.priority, 'normal');
+  assert.equal(newLocal.priority, 'biasa');
   assert.equal(newLocal.locationStatus, 'ok');
   assert.ok(newLocal.lastVerifiedAt);
 

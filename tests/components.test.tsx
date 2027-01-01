@@ -140,22 +140,30 @@ describe('GridCard & ListRow preview entries', () => {
     expect(c2.querySelector('.row')).toHaveClass('is-missing');
   });
 
-  it('shows the Urgent badge on urgent cards and rows only', () => {
-    const normal = byId(1);
-    const urgent = { ...normal, priority: 'urgent' as const };
-    const { container, rerender } = render(<GridCard {...entryProps(normal)} />);
-    expect(container.querySelector('.card .priority-badge')).toBeNull();
-    rerender(<GridCard {...entryProps(urgent)} />);
-    const badge = container.querySelector('.card .priority-badge');
-    expect(badge).toHaveTextContent('Urgent');
-    expect(badge).toHaveClass('is-urgent');
-    expect(badge).toHaveAttribute('data-priority', 'urgent');
-    expect(container.querySelector('.card-title-line .card-priority')).toBe(badge);
+  it('shows the four priority badge levels on cards and rows', () => {
+    const levels = [
+      ['urgent', 'Urgent'],
+      ['penting', 'Penting'],
+      ['biasa', 'B aja'],
+      ['nanti', 'Ntar lagi'],
+    ] as const;
+    for (const [priority, label] of levels) {
+      const item = { ...byId(1), priority };
+      const card = render(<GridCard {...entryProps(item)} />);
+      const badge = card.container.querySelector('.card .priority-badge');
+      expect(badge).toHaveTextContent(label);
+      expect(badge).toHaveClass(`is-${priority}`);
+      expect(badge).toHaveAttribute('data-priority', priority);
+      expect(card.container.querySelector('.card-sub-line .card-priority')).toBe(badge);
+      card.unmount();
 
-    const { container: rowWrap } = render(<ListRow {...entryProps(urgent)} />);
-    expect(rowWrap.querySelector('.row .priority-badge')).toHaveTextContent('Urgent');
-    const { container: normalRow } = render(<ListRow {...entryProps(normal)} />);
-    expect(normalRow.querySelector('.row .priority-badge')).toBeNull();
+      const row = render(<ListRow {...entryProps(item)} />);
+      const rowBadge = row.container.querySelector('.row .priority-badge');
+      expect(rowBadge).toHaveTextContent(label);
+      expect(rowBadge).toHaveClass(`is-${priority}`);
+      expect(rowBadge).toHaveAttribute('data-priority', priority);
+      row.unmount();
+    }
   });
 });
 
@@ -425,7 +433,7 @@ describe('SpreadsheetModal', () => {
       location_type: 'link',
       location: 'https://example.com/sheet',
       tags: ['anggaran', 'q1'],
-      priority: 'normal',
+      priority: 'biasa',
       todos: [
         { id: expect.any(String), text: 'Cek angka', done: true },
         { id: expect.any(String), text: 'Kirim laporan final', done: false },
@@ -442,12 +450,19 @@ describe('SpreadsheetModal', () => {
 
     render(<SpreadsheetModal mode="add" jobs={jobs} onClose={vi.fn()} onSaved={onSaved} />);
     const urgentBtn = screen.getByRole('button', { name: 'Urgent' });
-    const normalBtn = screen.getByRole('button', { name: 'Biasa' });
-    expect(normalBtn).toHaveAttribute('aria-pressed', 'true');
+    const pentingBtn = screen.getByRole('button', { name: 'Penting' });
+    const biasaBtn = screen.getByRole('button', { name: 'B aja' });
+    const nantiBtn = screen.getByRole('button', { name: 'Ntar lagi' });
+    expect(urgentBtn).toHaveClass('priority-pick', 'is-urgent');
+    expect(pentingBtn).toHaveClass('priority-pick', 'is-penting');
+    expect(biasaBtn).toHaveClass('priority-pick', 'is-biasa');
+    expect(nantiBtn).toHaveClass('priority-pick', 'is-nanti');
+    expect(biasaBtn).toHaveAttribute('aria-pressed', 'true');
     expect(urgentBtn).toHaveAttribute('aria-pressed', 'false');
     await user.click(urgentBtn);
     expect(urgentBtn).toHaveAttribute('aria-pressed', 'true');
     expect(urgentBtn).toHaveClass('is-active');
+    expect(biasaBtn).toHaveAttribute('aria-pressed', 'false');
 
     await user.type(screen.getByLabelText('Nama spreadsheet'), 'Penting');
     await user.type(screen.getByLabelText('Pekerjaan / proyek'), 'Anggaran 2027');
@@ -463,7 +478,9 @@ describe('SpreadsheetModal', () => {
     const item = { ...byId(1), priority: 'urgent' as const };
     render(<SpreadsheetModal mode="edit" item={item} jobs={jobs} onClose={vi.fn()} onSaved={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'B aja' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Penting' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Ntar lagi' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('turns a duplicate-location 409 into an inline confirmation and retries with allow_duplicate', async () => {
@@ -565,7 +582,7 @@ describe('SpreadsheetModal', () => {
       location: item.locationPath,
       tags: item.tags,
       todos: item.todos,
-      priority: 'normal',
+      priority: 'biasa',
     })));
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_duplicate');
     expect(api.updateSpreadsheet.mock.calls[0][1]).not.toHaveProperty('allow_missing');
@@ -1001,33 +1018,38 @@ describe('TodoDetailModal — popup todolist', () => {
       location: item.locationPath,
       tags: item.tags,
       todos: [{ id: item.todos[0].id, text: 'Bagikan ke finance', done: true }],
-      priority: 'normal',
+      priority: 'biasa',
     }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
   });
 
-  it('marks an urgent file as Biasa from the detail popup and saves the priority', async () => {
+  it('marks an urgent file as B aja from the detail popup and saves the priority', async () => {
     const user = userEvent.setup();
     const item = { ...byId(2), priority: 'urgent' as const };
-    const updated = { ...item, priority: 'normal' as const };
+    const updated = { ...item, priority: 'biasa' as const };
     api.updateSpreadsheet.mockResolvedValue(updated);
     const onSaved = vi.fn();
     render(<TodoDetailModal item={item} onClose={vi.fn()} onSaved={onSaved} />);
 
     const dialog = screen.getByRole('dialog', { name: item.name });
-    expect(dialog.querySelectorAll('.priority-badge[data-priority="urgent"]')).toHaveLength(2);
+    expect(dialog.querySelectorAll('.detail-head .priority-badge[data-priority="urgent"]')).toHaveLength(1);
     expect(within(dialog).getByRole('button', { name: 'Urgent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Penting' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(dialog).getByRole('button', { name: 'B aja' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(dialog).getByRole('button', { name: 'Ntar lagi' })).toHaveAttribute('aria-pressed', 'false');
     expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeDisabled();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Biasa' }));
-    expect(within(dialog).getByRole('button', { name: 'Biasa' })).toHaveAttribute('aria-pressed', 'true');
-    expect(dialog.querySelectorAll('.priority-badge[data-priority="urgent"]')).toHaveLength(0);
-    expect(dialog.querySelector('.priority-badge[data-priority="normal"]')).toHaveTextContent('Biasa');
+    await user.click(within(dialog).getByRole('button', { name: 'B aja' }));
+    expect(within(dialog).getByRole('button', { name: 'B aja' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.querySelectorAll('.detail-head .priority-badge[data-priority="urgent"]')).toHaveLength(0);
+    expect(dialog.querySelector('.detail-head .priority-badge')).toHaveTextContent('B aja');
+    expect(dialog.querySelector('.detail-head .priority-badge')).toHaveAttribute('data-priority', 'biasa');
+    expect(dialog.querySelectorAll('.priority-badge[data-priority="biasa"]')).toHaveLength(2);
     expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeEnabled();
 
     await user.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }));
     await waitFor(() => expect(api.updateSpreadsheet).toHaveBeenCalledWith(item.id, expect.objectContaining({
-      priority: 'normal', todos: item.todos,
+      priority: 'biasa', todos: item.todos,
     })));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
   });

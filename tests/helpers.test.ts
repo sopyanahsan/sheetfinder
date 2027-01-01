@@ -321,13 +321,13 @@ describe('typed API client', () => {
 
     const created = await createSpreadsheet({
       name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [],
-      todos: [{ id: 't1', text: 'Cek data', done: false }], priority: 'normal',
+      todos: [{ id: 't1', text: 'Cek data', done: false }], priority: 'biasa',
     });
     expect(created.id).toBe(1);
     expect(calls[1].init?.method).toBe('POST');
     expect((calls[1].init?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(JSON.parse(String(calls[1].init?.body))).toMatchObject({
-      name: 'A', job: 'B', sourceType: 'link', todos: [{ id: 't1', text: 'Cek data', done: false }], priority: 'normal',
+      name: 'A', job: 'B', sourceType: 'link', todos: [{ id: 't1', text: 'Cek data', done: false }], priority: 'biasa',
     });
   });
 

@@ -42,7 +42,7 @@ export function ListRow({ item, selected, opening, now, onSelect, onDetail, onOp
       <div className="row-main">
         <div className="row-title-line">
           <h3 className="row-name" title={item.name}>{item.name}</h3>
-          {item.priority === 'urgent' && <PriorityBadge priority="urgent" className="row-priority" />}
+          <PriorityBadge priority={item.priority} className="row-priority" />
         </div>
         <div className="row-job" title={item.job}>{item.job}</div>
       </div>

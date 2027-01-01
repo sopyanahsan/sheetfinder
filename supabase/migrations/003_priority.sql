@@ -10,8 +10,10 @@ alter table public.spreadsheets
 alter table public.spreadsheets
   drop constraint if exists spreadsheets_priority_valid;
 
+-- Keep this constraint forward-compatible because local/dev databases replay every migration
+-- on boot; 004_priority_levels.sql narrows the allowed values to the final four levels.
 alter table public.spreadsheets
-  add constraint spreadsheets_priority_valid check (priority in ('urgent', 'normal'));
+  add constraint spreadsheets_priority_valid check (priority in ('urgent', 'normal', 'penting', 'biasa', 'nanti'));
 
 comment on column public.spreadsheets.priority is
   'Prioritas file: urgent = pekerjaan penting, normal = biasa.';

@@ -1,7 +1,7 @@
 import type { CSSProperties, MouseEvent } from 'react';
-import { ArrowUpRight, Copy, Flame, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Copy, LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { extStyle, STATUS } from '../lib/constants';
+import { extStyle, PRIORITY_LABEL, PRIORITY_LEVELS, STATUS } from '../lib/constants';
 import { statusBadgeWidth } from '../lib/format';
 import { detectLinkKind, linkKindLabel } from '../lib/link';
 import type { LocationStatus, Priority, SpreadsheetItem } from '../lib/types';
@@ -63,17 +63,58 @@ export function PriorityBadge({
   dark?: boolean;
   className?: string;
 }) {
-  const urgent = priority === 'urgent';
+  const variant = priority === 'urgent' ? 'destructive' : priority === 'biasa' ? 'secondary' : 'outline';
   return (
     <Badge
-      variant="outline"
-      className={`priority-badge ${urgent ? 'is-urgent' : 'is-normal'}${dark ? ' is-dark' : ''}${className ? ` ${className}` : ''}`}
-      title={urgent ? 'Urgent — pekerjaan penting' : 'Pekerjaan biasa'}
+      variant={variant}
+      className={`priority-badge is-${priority}${dark ? ' is-dark' : ''}${className ? ` ${className}` : ''}`}
+      title={`Prioritas: ${PRIORITY_LABEL[priority]}`}
       data-priority={priority}
     >
-      {urgent && <Flame size={10} strokeWidth={2.4} aria-hidden="true" />}
-      {urgent ? 'Urgent' : 'Biasa'}
+      {PRIORITY_LABEL[priority]}
     </Badge>
+  );
+}
+
+/** Badge-style priority picker shared by the add/edit form and the detail popup. */
+export function PriorityPicker({
+  value,
+  onChange,
+  disabled = false,
+  labelId,
+  className,
+}: {
+  value: Priority;
+  onChange: (priority: Priority) => void;
+  disabled?: boolean;
+  labelId: string;
+  className?: string;
+}) {
+  return (
+    <div className={`priority-picker${className ? ` ${className}` : ''}`} role="group" aria-labelledby={labelId}>
+      {PRIORITY_LEVELS.map(({ id, label }) => {
+        const active = value === id;
+        const variant = id === 'urgent' ? 'destructive' : id === 'biasa' ? 'secondary' : 'outline';
+        return (
+          <Badge
+            key={id}
+            asChild
+            variant={variant}
+            className={`priority-badge priority-pick is-${id} is-dark${active ? ' is-active' : ''}`}
+            data-priority={id}
+          >
+            <button
+              type="button"
+              aria-pressed={active}
+              disabled={disabled}
+              onClick={() => onChange(id)}
+            >
+              {label}
+            </button>
+          </Badge>
+        );
+      })}
+    </div>
   );
 }
 

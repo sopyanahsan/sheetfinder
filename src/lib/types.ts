@@ -7,7 +7,7 @@ export type SortId = 'last_opened' | 'name' | 'job' | 'created';
 export type LocationType = 'local' | 'link';
 export type LocationStatus = 'ok' | 'link' | 'unchecked' | 'missing';
 export type LayoutMode = 'grid' | 'list';
-export type Priority = 'urgent' | 'normal';
+export type Priority = 'urgent' | 'penting' | 'biasa' | 'nanti';
 export type ToastKind = 'success' | 'error' | 'info';
 export type DrawerSection = 'activity' | 'data' | 'about';
 

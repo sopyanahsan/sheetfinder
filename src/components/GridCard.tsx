@@ -57,11 +57,11 @@ export function GridCard({ item, selected, opening, now, onSelect, onDetail, onO
       }}
     >
       <span className="card-ext"><SourceBadge item={item} size={34} /></span>
-      <div className="card-title-line">
-        <h3 className="card-name" title={item.name}>{item.name}</h3>
-        {item.priority === 'urgent' && <PriorityBadge priority="urgent" className="card-priority" />}
+      <h3 className="card-name" title={item.name}>{item.name}</h3>
+      <div className="card-sub-line">
+        <div className="card-job" title={item.job}>{item.job}</div>
+        <PriorityBadge priority={item.priority} className="card-priority" />
       </div>
-      <div className="card-job" title={item.job}>{item.job}</div>
       <StatusBadge status={item.locationStatus} size={9} height={20} className="card-status" />
 
       <div className={`path-box${missing ? ' is-missing' : ''}`} title={item.locationPath}>

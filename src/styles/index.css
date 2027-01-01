@@ -2286,10 +2286,11 @@ button:disabled {
   flex: none;
 }
 
-/* shadcn Badge restyled for SheetFinder priority labels. */
+/* shadcn Badge restyled for SheetFinder priority levels (Urgent / Penting / B aja / Ntar lagi).
+   Psychology: red = immediate, amber = important, neutral grey = ordinary, cool outline = later. */
 .priority-badge {
   height: 18px;
-  padding: 0 7px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid transparent;
   font-family: var(--font-ui);
@@ -2297,37 +2298,109 @@ button:disabled {
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.01em;
-  gap: 3px;
+  gap: 0;
   white-space: nowrap;
   text-transform: none;
 }
 
 .priority-badge.is-urgent {
+  background: #ffe4e6;
+  border-color: rgba(255, 77, 94, 0.42);
+  color: #c0263a;
+}
+
+.priority-badge.is-penting {
   background: #fff3d1;
   border-color: rgba(224, 161, 0, 0.42);
   color: #946200;
 }
 
-.priority-badge.is-normal {
+.priority-badge.is-biasa {
   background: #eef1f4;
   border-color: #dfe4ea;
   color: #5b6470;
 }
 
+.priority-badge.is-nanti {
+  background: #f4f8fc;
+  border-color: #c7d7e8;
+  color: #3f6e99;
+}
+
 .priority-badge.is-dark.is-urgent {
+  background: rgba(255, 77, 94, 0.16);
+  border-color: rgba(255, 77, 94, 0.45);
+  color: #ff8a94;
+}
+
+.priority-badge.is-dark.is-penting {
   background: rgba(255, 210, 77, 0.15);
   border-color: rgba(255, 210, 77, 0.42);
   color: var(--amber);
 }
 
-.priority-badge.is-dark.is-normal {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: var(--sf-muted);
+.priority-badge.is-dark.is-biasa {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e5e7eb;
 }
 
-.priority-badge svg {
-  flex: none;
+.priority-badge.is-dark.is-nanti {
+  background: transparent;
+  border-color: rgba(124, 196, 255, 0.42);
+  color: #8cc8ff;
+}
+
+.priority-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.priority-picker.is-form {
+  position: absolute;
+  left: 24px;
+  top: 310px;
+  height: 40px;
+  right: 24px;
+}
+
+.priority-pick {
+  height: 26px;
+  padding: 0 11px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    box-shadow 0.16s ease,
+    transform 0.14s ease,
+    filter 0.16s ease;
+}
+
+.priority-pick:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.priority-pick:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.priority-pick.is-active {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--lime);
+}
+
+.priority-pick:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.priority-pick:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .tag-chip {
@@ -2519,13 +2592,20 @@ button:disabled {
   line-height: 0;
 }
 
-.card-title-line {
+.card-sub-line {
   grid-column: 2;
-  grid-row: 1;
+  grid-row: 2;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 5px;
+}
+
+.card-sub-line .card-job {
+  grid-column: auto;
+  grid-row: auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .card-priority {
@@ -4035,31 +4115,15 @@ button:disabled {
   cursor: default;
 }
 
-/* Priority selector: Urgent (amber) vs Biasa (lime). */
-.priority-btn.is-urgent.is-active {
-  background: var(--amber);
-  color: var(--ink);
-}
-
-.priority-btn.is-urgent:not(.is-active) svg {
-  color: var(--amber);
-}
-
+/* Priority selectors are shadcn Badge pills; colors live in .priority-badge above. */
 .detail-priority {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--dark);
   box-shadow: inset 0 0 0 1px #ffffff14;
-}
-
-.detail-priority-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .detail-priority-hint {
@@ -4068,17 +4132,6 @@ button:disabled {
   font-size: 10px;
   line-height: 14px;
   color: var(--sf-muted);
-}
-
-.priority-toggle.is-detail {
-  width: 100%;
-  height: 38px;
-  padding: 4px;
-  border-radius: 12px;
-  background: #141718;
-  box-shadow: inset 0 0 0 1px #ffffff1a;
-  display: flex;
-  gap: 4px;
 }
 
 .field-input.tag-input {

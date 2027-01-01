@@ -1,10 +1,11 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, CircleAlert, Flame, Link2, LoaderCircle, AlertTriangle, X } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Link2, LoaderCircle, AlertTriangle, X } from 'lucide-react';
 import { ApiError, createSpreadsheet, updateSpreadsheet } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useEscape, useFocusTrap } from '../lib/hooks';
 import { ConfirmDiscardModal } from './ConfirmDiscardModal';
 import { TodoListEditor } from './TodoListEditor';
+import { PriorityPicker } from './atoms';
 import type { DraftInput, SpreadsheetItem, ToastKind } from '../lib/types';
 import {
   EMPTY_FORM,
@@ -456,28 +457,15 @@ export function SpreadsheetModal({ mode, item, jobs, defaultJob, focusLocation, 
             </div>
           </div>
 
-          {/* Prioritas file: urgent untuk pekerjaan penting, atau biasa */}
+          {/* Prioritas file: 4 level badge shadcn (Urgent / Penting / B aja / Ntar lagi) */}
           <span className="field-label" id="sf-priority-label" style={{ top: 292 }}>Prioritas file</span>
-          <span className="field-helper" style={{ top: 293 }}>Urgent untuk pekerjaan penting</span>
-          <div className="type-toggle priority-toggle" role="group" aria-labelledby="sf-priority-label" style={{ top: 310 }}>
-            <button
-              type="button"
-              className={`type-btn priority-btn is-urgent${values.priority === 'urgent' ? ' is-active' : ''}`}
-              aria-pressed={values.priority === 'urgent'}
-              onClick={() => setField('priority', 'urgent')}
-            >
-              <Flame size={13} strokeWidth={2} aria-hidden="true" />
-              Urgent
-            </button>
-            <button
-              type="button"
-              className={`type-btn priority-btn is-normal${values.priority === 'normal' ? ' is-active' : ''}`}
-              aria-pressed={values.priority === 'normal'}
-              onClick={() => setField('priority', 'normal')}
-            >
-              Biasa
-            </button>
-          </div>
+          <span className="field-helper" style={{ top: 293 }}>Tingkat urgensi pekerjaan</span>
+          <PriorityPicker
+            value={values.priority}
+            onChange={(priority) => setField('priority', priority)}
+            labelId="sf-priority-label"
+            className="is-form"
+          />
 
           {/* URL */}
           <label className="field-label" htmlFor={locId} style={{ top: 362 }}>Link spreadsheet</label>

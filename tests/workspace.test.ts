@@ -303,7 +303,7 @@ describe('typed API client — workspace header and camelCase contract', () => {
     });
 
     await fetchSpreadsheets();
-    await createSpreadsheet({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com/a', tags: [], todos: [], priority: 'normal' });
+    await createSpreadsheet({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com/a', tags: [], todos: [], priority: 'biasa' });
     await updateSpreadsheet(1, {
       name: 'Baru', job: 'B', location_type: 'local', location: 'C:\\a.xlsx', tags: ['x'],
       todos: [{ id: 't1', text: 'Cek ulang', done: true }], priority: 'urgent', allow_duplicate: true, allow_missing: true,
@@ -333,8 +333,8 @@ describe('typed API client — workspace header and camelCase contract', () => {
       allowDuplicate: true,
       allowMissing: true,
     });
-    expect(toSpreadsheetInput({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [], todos: [], priority: 'normal' })).toEqual({
-      name: 'A', job: 'B', sourceType: 'link', locationPath: 'https://example.com', tags: [], todos: [], priority: 'normal',
+    expect(toSpreadsheetInput({ name: 'A', job: 'B', location_type: 'link', location: 'https://example.com', tags: [], todos: [], priority: 'biasa' })).toEqual({
+      name: 'A', job: 'B', sourceType: 'link', locationPath: 'https://example.com', tags: [], todos: [], priority: 'biasa',
     });
 
     // DELETE returns undefined for 204 and still carries the workspace header.

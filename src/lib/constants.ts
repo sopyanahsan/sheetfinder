@@ -1,4 +1,4 @@
-import type { LayoutMode, LocationStatus, SortId, TabId, ToastKind, ViewId } from './types';
+import type { LayoutMode, LocationStatus, Priority, SortId, TabId, ToastKind, ViewId } from './types';
 
 export const C = {
   lime: '#B4FF29',
@@ -69,6 +69,20 @@ export const EXT_FALLBACK = { bg: '#E5E7EB', text: '#374151' };
 export function extStyle(ext: string): { bg: string; text: string } {
   return EXT_STYLE[String(ext).toUpperCase()] ?? EXT_FALLBACK;
 }
+
+export const PRIORITY_LEVELS: { id: Priority; label: string }[] = [
+  { id: 'urgent', label: 'Urgent' },
+  { id: 'penting', label: 'Penting' },
+  { id: 'biasa', label: 'B aja' },
+  { id: 'nanti', label: 'Ntar lagi' },
+];
+
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  urgent: 'Urgent',
+  penting: 'Penting',
+  biasa: 'B aja',
+  nanti: 'Ntar lagi',
+};
 
 export const JOB_PALETTE = ['#B4FF29', '#7CC4FF', '#C58BFF', '#FFD24D', '#5EEAD4', '#FF9BC2'];
 

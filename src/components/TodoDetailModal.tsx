@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Check, CircleAlert, Flame, LoaderCircle, X } from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, LoaderCircle, X } from 'lucide-react';
 import { ApiError, updateSpreadsheet } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { useEscape, useFocusTrap } from '../lib/hooks';
@@ -9,7 +9,7 @@ import { linkKindLabel, detectLinkKind } from '../lib/link';
 import type { Priority, SpreadsheetItem, TodoItem } from '../lib/types';
 import { ConfirmDiscardModal } from './ConfirmDiscardModal';
 import { TodoListEditor } from './TodoListEditor';
-import { PriorityBadge, SourceBadge, StatusBadge } from './atoms';
+import { PriorityBadge, PriorityPicker, SourceBadge, StatusBadge } from './atoms';
 
 export interface TodoDetailModalProps {
   item: SpreadsheetItem;
@@ -25,7 +25,7 @@ export interface TodoDetailModalProps {
  */
 export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDetailModalProps) {
   const initialTodos = useMemo(() => item.todos.map((t) => ({ ...t })), [item.todos]);
-  const initialPriority = item.priority ?? 'normal';
+  const initialPriority = item.priority ?? 'biasa';
   const [todos, setTodos] = useState<TodoItem[]>(initialTodos);
   const [priority, setPriority] = useState<Priority>(initialPriority);
   const [saving, setSaving] = useState(false);
@@ -117,7 +117,7 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
           </div>
           <div className="detail-head-badges">
             <StatusBadge status={item.locationStatus} size={9} height={20} />
-            {priority === 'urgent' && <PriorityBadge priority="urgent" dark />}
+            <PriorityBadge priority={priority} dark />
           </div>
         </div>
 
@@ -149,38 +149,18 @@ export function TodoDetailModal({ item, onClose, onSaved, onOpenLink }: TodoDeta
 
         <form className="detail-todo-form" onSubmit={save} noValidate autoComplete="off">
           <div className="detail-priority">
-            <div className="detail-priority-head">
-              <span className="detail-section-label" id="sf-detail-priority-label">Prioritas pekerjaan</span>
-              <PriorityBadge priority={priority} dark />
-            </div>
-            <p className="detail-priority-hint">Tandai Urgent untuk pekerjaan penting, atau Biasa bila sudah tidak mendesak.</p>
-            <div className="priority-toggle is-detail" role="group" aria-labelledby="sf-detail-priority-label">
-              <button
-                type="button"
-                className={`type-btn priority-btn is-urgent${priority === 'urgent' ? ' is-active' : ''}`}
-                aria-pressed={priority === 'urgent'}
-                onClick={() => {
-                  setPriority('urgent');
-                  setError(null);
-                }}
-                disabled={saving}
-              >
-                <Flame size={13} strokeWidth={2} aria-hidden="true" />
-                Urgent
-              </button>
-              <button
-                type="button"
-                className={`type-btn priority-btn is-normal${priority === 'normal' ? ' is-active' : ''}`}
-                aria-pressed={priority === 'normal'}
-                onClick={() => {
-                  setPriority('normal');
-                  setError(null);
-                }}
-                disabled={saving}
-              >
-                Biasa
-              </button>
-            </div>
+            <span className="detail-section-label" id="sf-detail-priority-label">Prioritas pekerjaan</span>
+            <p className="detail-priority-hint">Pilih level urgensi: Urgent, Penting, B aja, atau Ntar lagi.</p>
+            <PriorityPicker
+              value={priority}
+              onChange={(next) => {
+                setPriority(next);
+                setError(null);
+              }}
+              disabled={saving}
+              labelId="sf-detail-priority-label"
+              className="is-detail"
+            />
           </div>
 
           <div className="detail-todo-head">

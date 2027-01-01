@@ -7,6 +7,7 @@
 // supabase/migrations/001_sheetfinder.sql — each one takes p_workspace_id and scopes every
 // statement inside it to that workspace.
 import { dbErrorMessage, isUniqueViolation } from './supabase.js';
+import { normalizePriority } from './validate.js';
 import { rpcSignal, quoteLabel, cleanMessage } from './prompt-guard.js';
 import { TODO_MAX_ITEMS, TODO_TEXT_MAX, todosFromNotes } from '../shared/todos.js';
 
@@ -103,7 +104,7 @@ export function rowToItem(row) {
     driveFileId: row.drive_file_id ?? null,
     tags,
     todos,
-    priority: row.priority === 'urgent' ? 'urgent' : 'normal',
+    priority: normalizePriority(row.priority) ?? 'biasa',
     locationStatus,
     fileExt,
     completeness,
@@ -144,7 +145,7 @@ function itemParams(workspaceId, data) {
     p_drive_file_id: data.driveFileId ?? null,
     p_tags: data.tags ?? [],
     p_todos: Array.isArray(data.todos) ? data.todos : [],
-    p_priority: data.priority === 'urgent' ? 'urgent' : 'normal',
+    p_priority: normalizePriority(data.priority) ?? 'biasa',
     p_location_status: data.locationStatus,
     p_last_verified_at: data.lastVerifiedAt ?? null,
     p_created_at: data.createdAt,
@@ -330,7 +331,7 @@ export function createRepo(supabase, { missingConfig = false } = {}) {
         p_drive_file_id: data.driveFileId ?? null,
         p_tags: data.tags ?? [],
         p_todos: Array.isArray(data.todos) ? data.todos : [],
-        p_priority: data.priority === 'urgent' ? 'urgent' : 'normal',
+        p_priority: normalizePriority(data.priority) ?? 'biasa',
         p_location_status: data.locationStatus,
         p_last_verified_at: data.lastVerifiedAt ?? null,
       });

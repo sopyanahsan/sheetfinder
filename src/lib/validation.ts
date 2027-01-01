@@ -6,6 +6,15 @@ import { isValidHttpUrl, locationError } from './link';
 
 export { extractDriveFileId, isGoogleDriveLink, isOneDriveLink, locationError } from './link';
 
+/** Normalizes the four priority levels; legacy "normal" (Biasa) maps to "biasa" ("B aja"). */
+export function normalizePriority(value: unknown): Priority {
+  const v = String(value ?? '').trim().toLowerCase();
+  if (v === 'urgent') return 'urgent';
+  if (v === 'penting') return 'penting';
+  if (v === 'nanti') return 'nanti';
+  return 'biasa';
+}
+
 const CONTROL_CHARS = /[\u0000-\u001F]/;
 const LOCAL_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/;
 
@@ -35,7 +44,7 @@ export const EMPTY_FORM: FormValues = {
   location: '',
   tagsInput: '',
   todos: [],
-  priority: 'normal',
+  priority: 'biasa',
 };
 
 /** Trims todo text and drops blank rows (used before saving the form or the detail popup). */
@@ -122,6 +131,6 @@ export function formFromItem(item: {
     location: item.locationPath,
     tagsInput: item.tags.join(', '),
     todos: item.todos.map((t) => ({ ...t })),
-    priority: item.priority ?? 'normal',
+    priority: normalizePriority(item.priority),
   };
 }

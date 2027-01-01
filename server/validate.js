@@ -46,6 +46,14 @@ export function cleanTodoItems(list) {
   return out;
 }
 
+/** Accepts the four priority levels; legacy "normal" maps to "biasa" (label "B aja"). */
+export function normalizePriority(value) {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (v === 'urgent' || v === 'penting' || v === 'nanti' || v === 'biasa') return v;
+  if (v === 'normal') return 'biasa';
+  return null;
+}
+
 const CONTROL_CHARS = /[\u0000-\u001F]/;
 const LOCAL_PATH = /^(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/;
 
@@ -82,7 +90,7 @@ export const spreadsheetSchema = z.object({
     .optional()
     .default([]),
   todos: todoListSchema.optional(),
-  priority: z.enum(['urgent', 'normal'], { error: 'Prioritas harus "urgent" atau "normal".' }).optional().default('normal'),
+  priority: z.enum(['urgent', 'penting', 'biasa', 'nanti'], { error: 'Prioritas harus salah satu dari urgent, penting, biasa, nanti.' }).optional().default('biasa'),
   // Legacy field kept for older clients/backups: converted to todo items when todos is absent.
   notes: z
     .string({ error: 'Catatan harus berupa teks.' })
@@ -163,7 +171,7 @@ export function validateSpreadsheetInput(body) {
     locationPath: pickKey(body, 'locationPath', 'location_path', 'location'),
     tags: body.tags,
     todos: body.todos,
-    priority: body.priority,
+    priority: body.priority === 'normal' ? 'biasa' : body.priority,
     notes: body.notes,
     allowDuplicate: pickKey(body, 'allowDuplicate', 'allow_duplicate'),
     allowMissing: pickKey(body, 'allowMissing', 'allow_missing'),
@@ -251,7 +259,7 @@ export function validateSpreadsheetInput(body) {
     driveFileId: driveFileIdFor(src.sourceType, src.locationPath),
     tags,
     todos,
-    priority: src.priority === 'urgent' ? 'urgent' : 'normal',
+    priority: normalizePriority(src.priority) ?? 'biasa',
     allowDuplicate: Boolean(src.allowDuplicate),
     allowMissing: Boolean(src.allowMissing),
   };
@@ -295,7 +303,7 @@ export const backupItemSchema = z.object({
   location_type: z.enum(['local', 'link']).optional(),
   tags: z.array(z.string()).optional().default([]),
   todos: todoListSchema.optional(),
-  priority: z.enum(['urgent', 'normal'], { error: 'Prioritas harus "urgent" atau "normal".' }).optional().default('normal'),
+  priority: z.enum(['urgent', 'penting', 'biasa', 'nanti'], { error: 'Prioritas harus salah satu dari urgent, penting, biasa, nanti.' }).optional().default('biasa'),
   notes: z.string().max(1000, 'Catatan maksimal 1000 karakter.').optional().default(''),
   openCount: z.number().int().min(0).max(1_000_000_000).optional(),
   open_count: z.number().int().min(0).max(1_000_000_000).optional(),
@@ -310,7 +318,10 @@ export const backupItemSchema = z.object({
 /** Validates one backup item for import merge (accepts both camelCase and snake_case backups). */
 export function validateBackupItem(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Item tidak valid.' };
-  const parsed = backupItemSchema.safeParse(raw);
+  const parsed = backupItemSchema.safeParse({
+    ...raw,
+    priority: raw && typeof raw === 'object' && raw.priority === 'normal' ? 'biasa' : raw?.priority,
+  });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message || 'Item tidak valid.' };
   const v = parsed.data;
   const sourceType = pickKey(v, 'sourceType', 'source_type', 'locationType', 'location_type');
@@ -334,7 +345,7 @@ export function validateBackupItem(raw) {
       driveFileId: driveFileIdFor(sourceType, locationPath),
       tags: norm.tags,
       todos,
-      priority: v.priority === 'urgent' ? 'urgent' : 'normal',
+      priority: normalizePriority(v.priority) ?? 'biasa',
       openCount: pickKey(v, 'openCount', 'open_count') ?? 0,
       lastOpenedAt: pickKey(v, 'lastOpenedAt', 'last_opened_at') ?? null,
       createdAt: pickKey(v, 'createdAt', 'created_at'),

@@ -162,7 +162,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
         driveFileId: null,
         tags: (input.tags as string[]) ?? [],
         todos: (input.todos as SpreadsheetItem['todos']) ?? [],
-        priority: (input.priority as SpreadsheetItem['priority']) ?? 'normal',
+        priority: (input.priority as SpreadsheetItem['priority']) ?? 'biasa',
         fileExt: isLink ? 'link' : 'xlsx',
         locationStatus: isLink ? 'link' : 'ok',
         completeness: 5,
@@ -505,7 +505,7 @@ describe('App — entry actions and mutation flows', () => {
       location_type: 'link',
       location: 'https://docs.google.com/spreadsheets/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ2027/edit',
       tags: ['anggaran', '2027'],
-      priority: 'normal',
+      priority: 'biasa',
       todos: [
         { id: 'legacy-2', text: 'Dibagikan ke tim finance lewat Google Sheets.', done: true },
         { id: expect.any(String), text: 'Cek rumus Q4', done: false },
