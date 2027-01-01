@@ -877,33 +877,38 @@ test.describe('SheetFinder', () => {
     await waitForReady(page, 12);
     const heat = page.getByRole('region', { name: 'Heatmap aktivitas' });
     await expect(heat).toBeVisible();
-    // One cell per calendar day of the displayed month (the heatmap follows the real month length).
-    const daysInMonth = await page.evaluate(() => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate());
-    await expect(heat.locator('.heat-cell:not(.is-outside)')).toHaveCount(daysInMonth);
+    // Heat Calendar: weekly grid ending on the last server day, no future cells, no date text in cells.
+    const weeks = Number(await heat.getAttribute('data-weeks'));
+    expect(weeks).toBeGreaterThanOrEqual(8);
+    expect(weeks).toBeLessThanOrEqual(26);
+    await expect(heat).toHaveAttribute('data-end', after.today);
+    await expect(heat).toHaveAttribute('data-total', String(afterToday));
+    const end = new Date(`${after.today}T00:00:00.000Z`);
+    const dow = (end.getUTCDay() + 6) % 7; // Monday-first day index
+    await expect(heat.locator('[data-heat-cell]')).toHaveCount(weeks * 7 - (6 - dow));
+    await expect(heat.locator('[data-heat-cell]')).toHaveText(
+      Array.from({ length: weeks * 7 - (6 - dow) }, () => ''),
+    );
 
-    // The server buckets activity by UTC date; make sure that day is visible even if the local
-    // date and server date are in different months (timezone edge around midnight).
-    const cell = heat.locator(`.heat-cell[data-date="${after.today}"]`);
-    if ((await cell.count()) === 0) {
-      await heat.getByRole('button', { name: /Bulan sebelumnya/ }).click();
-      if ((await cell.count()) === 0) {
-        await heat.getByRole('button', { name: /Bulan berikutnya/ }).click();
-        await heat.getByRole('button', { name: /Bulan berikutnya/ }).click();
-      }
-      if ((await cell.count()) === 0) {
-        await heat.getByRole('button', { name: 'Bulan ini' }).click();
-        await heat.getByRole('button', { name: /Bulan sebelumnya/ }).click();
-      }
-    }
-    await expect(cell).toHaveAttribute('data-count', String(afterToday));
-    await expect(cell).not.toHaveAttribute('data-level', '0');
-    await expect(heat.locator('.heatmap-week')).toHaveCount(await page.evaluate(() => {
-      const now = new Date();
-      const first = new Date(now.getFullYear(), now.getMonth(), 1);
-      const offset = (first.getDay() + 6) % 7;
-      const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      return Math.ceil((offset + days) / 7);
-    }));
+    // Today (last week column) exposes the valid-update count in its aria-label; the tooltip shows count + date.
+    await expect(heat).not.toContainText(/\d{1,2} \w+ \d{4}/);
+    const todayCell = heat.locator(`[data-heat-cell="${weeks - 1}-${dow}"]`);
+    await expect(todayCell).toHaveAttribute('aria-label', new RegExp(`^${afterToday} update`));
+    await todayCell.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.locator('.sr-only')).toHaveText(String(afterToday));
+    const dateText = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(end);
+    await expect(tooltip).toContainText(dateText);
+    // Clicking pins the day (aria-pressed) — the readout stays without the pointer.
+    await todayCell.click();
+    await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(todayCell).toHaveAttribute('aria-pressed', 'false');
+    // Legend with 5 levels + Indonesian captions.
+    await expect(heat.locator('.activity-legend-row button')).toHaveCount(5);
+    await expect(heat.locator('.activity-legend-row')).toContainText('Sedikit');
+    await expect(heat.locator('.activity-legend-row')).toContainText('Banyak');
 
     // Re-opening the link with the same content hash again never adds another bucket.
     const unchanged = await (await open('e2e-hash-2')).json();

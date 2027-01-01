@@ -20,11 +20,16 @@ import {
 } from '../server/content.js';
 import {
   activityMapOf,
-  buildHeatMonth,
-  heatCellLabel,
-  heatLevel,
-  shiftMonth,
-  shortMonthTitle,
+  addUtcDays,
+  buildHeatCalendar,
+  heatDayLabel,
+  mondayOfUtc,
+  utcDay,
+  utcDayKey,
+  weeksForWidth,
+  HEAT_DEFAULT_WEEKS,
+  HEAT_MAX_WEEKS,
+  HEAT_MIN_WEEKS,
 } from '../src/lib/heatmap';
 
 describe('content-change detection (shared/file-content.js)', () => {
@@ -205,72 +210,83 @@ describe('server content fingerprinting (server/content.js)', () => {
   });
 });
 
-describe('heatmap helpers (src/lib/heatmap.ts)', () => {
-  const counts = new Map<string, number>([
-    ['2026-01-02', 1],
-    ['2026-01-05', 3],
-    ['2026-01-09', 8],
-  ]);
-
-  it('heatLevel: empty days are 0 and more valid updates always mean a brighter level', () => {
-    expect(heatLevel(0)).toBe(0);
-    expect(heatLevel(1, 8)).toBe(1);
-    expect(heatLevel(2, 8)).toBe(2);
-    expect(heatLevel(4, 8)).toBe(3);
-    expect(heatLevel(8, 8)).toBe(4);
-    for (let n = 1; n < 10; n += 1) {
-      expect(heatLevel(n + 1, 10)).toBeGreaterThanOrEqual(heatLevel(n, 10));
-    }
+describe('heat heat-calendar helpers (src/lib/heatmap.ts)', () => {
+  it('utcDay / utcDayKey / addUtcDays / mondayOfUtc use UTC calendar days', () => {
+    expect(utcDayKey(utcDay('2026-01-15'))).toBe('2026-01-15');
+    expect(utcDay('2026-01-15T23:59:59Z').toISOString()).toBe('2026-01-15T00:00:00.000Z');
+    expect(utcDayKey(addUtcDays(utcDay('2026-01-31'), 1))).toBe('2026-02-01');
+    // 2026-01-15 is a Thursday: the Monday of that week is 2026-01-12.
+    expect(utcDayKey(mondayOfUtc(utcDay('2026-01-15')))).toBe('2026-01-12');
+    expect(utcDayKey(mondayOfUtc(utcDay('2026-01-18')))).toBe('2026-01-12');
+    expect(utcDayKey(mondayOfUtc(utcDay('2026-01-19')))).toBe('2026-01-19');
   });
 
-  it('buildHeatMonth covers every calendar day of the month (28/29/30/31)', () => {
-    const jan = buildHeatMonth(2026, 0, counts, '2026-01-15');
-    expect(jan.title).toBe('Januari 2026');
-    const janCells = jan.weeks.flat();
-    expect(janCells.filter((c) => c.inMonth)).toHaveLength(31);
-    expect(jan.weeks.every((w) => w.length === 7)).toBe(true);
-    // January 2026 starts on a Thursday -> 3 leading outside-month cells (Mon-first weeks).
-    expect(jan.weeks[0][0].inMonth).toBe(false);
-    expect(jan.weeks[0][3]).toMatchObject({ key: '2026-01-01', day: 1, inMonth: true, isToday: false });
-    expect(jan.total).toBe(12);
-    expect(jan.activeDays).toBe(3);
-    const byKey = new Map(janCells.map((c) => [c.key, c]));
-    expect(byKey.get('2026-01-02')?.level).toBe(1);
-    expect(byKey.get('2026-01-05')?.level).toBeGreaterThanOrEqual(3);
-    expect(byKey.get('2026-01-09')?.level).toBe(4);
-    expect(byKey.get('2026-01-15')?.isToday).toBe(true);
-    expect(byKey.get('2026-01-20')?.isFuture).toBe(true);
-    expect(byKey.get('2026-01-04')?.count).toBe(0);
-
-    const feb2026 = buildHeatMonth(2026, 1, new Map(), '2026-01-15');
-    expect(feb2026.weeks.flat().filter((c) => c.inMonth)).toHaveLength(28);
-    const feb2024 = buildHeatMonth(2024, 1, new Map(), '2024-01-15');
-    expect(feb2024.weeks.flat().filter((c) => c.inMonth)).toHaveLength(29);
-    const apr = buildHeatMonth(2026, 3, new Map(), '2026-01-15');
-    expect(apr.weeks.flat().filter((c) => c.inMonth)).toHaveLength(30);
+  it('weeksForWidth fills a panel with 16px cells + 4px gaps, clamped to 8..26 weeks', () => {
+    expect(weeksForWidth(0)).toBe(HEAT_DEFAULT_WEEKS);
+    expect(weeksForWidth(Number.NaN)).toBe(HEAT_DEFAULT_WEEKS);
+    expect(weeksForWidth(100)).toBe(HEAT_MIN_WEEKS);
+    // 338px (mobile panel inner width): floor((338 + 4) / 20) = 17 weeks.
+    expect(weeksForWidth(338)).toBe(17);
+    // 647px (desktop panel inner width) fills 26 weeks (the cap).
+    expect(weeksForWidth(647)).toBe(HEAT_MAX_WEEKS);
   });
 
-  it('outside-month cells never carry activity even if counts exist for them', () => {
-    const feb = buildHeatMonth(2026, 1, counts, '2026-02-10');
-    expect(feb.weeks.flat().filter((c) => c.inMonth).every((c) => c.count === 0)).toBe(true);
-    expect(feb.total).toBe(0);
-  });
-
-  it('labels, activityMapOf, month navigation and short titles', () => {
+  it('activityMapOf merges duplicate dates and ignores zero/negative buckets', () => {
     const map = activityMapOf([
       { date: '2026-01-02', count: 2 },
       { date: '2026-01-02', count: 1 },
       { date: '2026-01-03', count: 0 },
+      { date: '2026-01-04', count: -3 },
     ]);
     expect(map.get('2026-01-02')).toBe(3);
     expect(map.has('2026-01-03')).toBe(false);
-    const jan = buildHeatMonth(2026, 0, map, '2026-01-02');
-    const cell = jan.weeks.flat().find((c) => c.key === '2026-01-02')!;
-    expect(heatCellLabel(cell)).toBe('2 Januari 2026: 3 update isi file');
-    const quiet = jan.weeks.flat().find((c) => c.key === '2026-01-04')!;
-    expect(heatCellLabel(quiet)).toBe('4 Januari 2026: tidak ada update isi file');
-    expect(shiftMonth(2026, 11, 1)).toEqual({ year: 2027, month: 0 });
-    expect(shiftMonth(2026, 0, -1)).toEqual({ year: 2025, month: 11 });
-    expect(shortMonthTitle(2026, 0)).toBe('Jan 2026');
+    expect(map.has('2026-01-04')).toBe(false);
+  });
+
+  it('buildHeatCalendar: Monday-first weekly grid (weeks x 7) ending on the given UTC day', () => {
+    const model = buildHeatCalendar(
+      [
+        { date: '2026-01-12', count: 1 }, // Monday of the last week
+        { date: '2026-01-15', count: 3 }, // Thursday = endDate
+        { date: '2026-01-16', count: 9 }, // after endDate -> hidden/ignored
+        { date: '2025-12-01', count: 5 }, // before the grid -> ignored
+      ],
+      '2026-01-15',
+      4,
+    );
+    expect(model.weeks).toBe(4);
+    expect(model.values).toHaveLength(4);
+    expect(model.values.every((row) => row.length === 7)).toBe(true);
+    // 4 columns ending on the week of Thu 2026-01-15 -> grid starts Mon 2025-12-22.
+    expect(model.startKey).toBe('2025-12-22');
+    expect(model.endKey).toBe('2026-01-15');
+    expect(model.maxCount).toBe(3);
+    expect(model.total).toBe(4);
+    expect(model.activeDays).toBe(2);
+    expect(model.counts[3][0]).toBe(1);
+    expect(model.counts[3][3]).toBe(3);
+    // Future days of the current week stay empty even if the API sent a count for them.
+    expect(model.counts[3][4]).toBe(0);
+    expect(model.values[3][3]).toBe(1);
+    expect(model.values[3][0]).toBeCloseTo(1 / 3);
+    expect(model.values[3][4]).toBe(0);
+    expect(model.counts.flat().filter((c) => c > 0)).toHaveLength(2);
+  });
+
+  it('buildHeatCalendar: all-empty data keeps maxCount at 1 so every tooltip reads 0', () => {
+    const model = buildHeatCalendar([], '2026-01-15', 2);
+    expect(model.maxCount).toBe(1);
+    expect(model.total).toBe(0);
+    expect(model.activeDays).toBe(0);
+    expect(model.values.flat().every((v) => v === 0)).toBe(true);
+    // Round-trip used by the component: Math.round(value * maxCount) === original count.
+    const busy = buildHeatCalendar([{ date: '2026-01-15', count: 7 }], '2026-01-15', 1);
+    expect(Math.round(busy.values[0][3] * busy.maxCount)).toBe(7);
+  });
+
+  it('heatDayLabel formats UTC day keys in Indonesian short months', () => {
+    expect(heatDayLabel('2026-01-15')).toBe('15 Jan 2026');
+    expect(heatDayLabel('2026-08-01')).toBe('1 Agu 2026');
+    expect(heatDayLabel('2026-12-31')).toBe('31 Des 2026');
   });
 });

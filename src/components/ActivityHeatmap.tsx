@@ -1,209 +1,121 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActivityDay } from '../lib/types';
-import { dateKey } from '../lib/calendar';
+import { LocaleProvider } from '../lib/i18n';
 import {
-  HEAT_WEEKDAYS,
-  activityMapOf,
-  buildHeatMonth,
-  heatCellLabel,
-  shiftMonth,
-  shortMonthTitle,
-  type HeatCell,
+  HEAT_DEFAULT_WEEKS,
+  buildHeatCalendar,
+  utcDay,
+  utcDayKey,
+  weeksForWidth,
 } from '../lib/heatmap';
+import {
+  HeatCalendar,
+  HeatCalendarGrid,
+  HeatCalendarLegend,
+  HeatCalendarTooltip,
+} from './ui/heat-calendar';
 
 export interface ActivityHeatmapProps {
-  /** Per-day valid content-update buckets from GET /api/activity. */
+  /** Per-day valid content-update buckets from GET /api/activity (UTC day keys). */
   days: ActivityDay[];
-  /** "Today" timestamp in ms (App clock) — anchors the default month and the today ring. */
+  /** "Today" timestamp in ms (App clock) — used to anchor the grid before data arrives. */
   today?: number;
-  /** Optional initial month for tests/previews. */
-  initialMonth?: { year: number; month: number };
+  /** Override the number of week columns (defaults to a responsive 8–26 weeks). */
+  weeks?: number;
 }
 
-/**
- * Activity Heatmap — the middle panel of the top row, between the three stacked KPI cards and the
- * clock widget. One full month per view: every calendar day of the month gets a cell (week rows
- * match that month's length, Monday-first). A cell brightens with the number of VALID updates on
- * that date (file opened AND its content hash changed — recorded server-side, see
- * shared/file-content.js). Colors come from theme CSS variables (`--heat-0` … `--heat-4`), so the
- * grid follows the active light/dark theme.
- */
-export function ActivityHeatmap({ days, today, initialMonth }: ActivityHeatmapProps) {
-  const todayDate = new Date(today ?? Date.now());
-  const todayKey = dateKey(todayDate);
-  const [cursor, setCursor] = useState(() =>
-    initialMonth ?? { year: todayDate.getFullYear(), month: todayDate.getMonth() },
-  );
-  const [selected, setSelected] = useState<string | null>(null);
-  // When "today" crosses into a new month the grid follows it (unless the user paged away).
-  const [anchorMonth, setAnchorMonth] = useState(todayKey);
-  if (anchorMonth !== todayKey) {
-    setAnchorMonth(todayKey);
-    if (cursor.year === Number(anchorMonth.slice(0, 4)) && cursor.month === Number(anchorMonth.slice(5, 7)) - 1) {
-      setCursor({ year: todayDate.getFullYear(), month: todayDate.getMonth() });
-    }
-  }
+/** Indonesian strings + one update noun for the Heat Calendar tooltip/legend/aria labels. */
+export const HEAT_LABELS = {
+  unit: 'update',
+  cell: '{count} {unit} pada {date}',
+  cellUndated: '{count} {unit}',
+  range: '{start} – {end}',
+  days: '{days} hari',
+  less: 'Sedikit',
+  more: 'Banyak',
+  level: 'Tampilkan level aktivitas {level}',
+} as const;
 
-  const counts = useMemo(() => activityMapOf(days), [days]);
-  const month = useMemo(() => buildHeatMonth(cursor.year, cursor.month, counts, todayKey), [cursor, counts, todayKey]);
-  const viewingCurrent = cursor.year === todayDate.getFullYear() && cursor.month === todayDate.getMonth();
-  const prevMonth = shiftMonth(cursor.year, cursor.month, -1);
-  const nextMonth = shiftMonth(cursor.year, cursor.month, 1);
-  const prevTitle = shortMonthTitle(prevMonth.year, prevMonth.month);
-  const nextTitle = shortMonthTitle(nextMonth.year, nextMonth.month);
-  const selectedCell = selected ? month.weeks.flat().find((c) => c.key === selected) ?? null : null;
+/**
+ * Activity Heatmap — the middle panel of the top stats row, built on the Heat Calendar component
+ * from 21st.dev/@starc007 (`src/components/ui/heat-calendar.tsx`).
+ *
+ * A GitHub-style grid of rounded squares (Monday-first columns of weeks, oldest week first) with
+ * NO date text inside the cells: hovering/focusing shows the day's count in a tooltip, clicking
+ * pins a day or a range (second click) with its total, and the legend can filter one intensity
+ * level. A cell brightens with the number of VALID content updates on that day (opened AND content
+ * hash changed — counted server-side, see shared/file-content.js); days without updates stay at
+ * the faint empty tone. Colors follow the active theme through CSS variables (`--heat-accent`,
+ * `--foreground`), so dark and light themes each keep the single-hue lime scale.
+ */
+export function ActivityHeatmap({ days, today, weeks: fixedWeeks }: ActivityHeatmapProps) {
+  const [fitWeeks, setFitWeeks] = useState(fixedWeeks ?? HEAT_DEFAULT_WEEKS);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  // Fill the panel width with whole week columns (16px cells + 4px gaps): 8..26 weeks.
+  useEffect(() => {
+    if (fixedWeeks) {
+      setFitWeeks(fixedWeeks);
+      return;
+    }
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const apply = () => {
+      const width = el.clientWidth;
+      if (width > 0) setFitWeeks(weeksForWidth(width));
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fixedWeeks]);
+
+  // The grid ends on the last day the server reported (UTC), so all timezones see the same cells.
+  const endKey = useMemo(() => {
+    const last = days.reduce<string>((max, d) => (d?.date && d.date > max ? d.date.slice(0, 10) : max), '');
+    return last || utcDayKey(utcDay(today ?? Date.now()));
+  }, [days, today]);
+  const endDate = useMemo(() => utcDay(endKey), [endKey]);
+  const weeks = fixedWeeks ?? fitWeeks;
+  const model = useMemo(() => buildHeatCalendar(days, endDate, weeks), [days, endDate, weeks]);
 
   return (
     <section
       className="activity-card"
       aria-label="Heatmap aktivitas"
+      data-weeks={model.weeks}
+      data-total={model.total}
+      data-start={model.startKey}
+      data-end={model.endKey}
     >
       <header className="activity-head">
-        <div className="activity-head-main">
-          <p className="activity-label">
-            <i aria-hidden="true" />
-            Aktivitas
-          </p>
-          <p className="activity-month" data-month={month.title}>
-            {month.title}
-          </p>
-        </div>
-        <div className="activity-nav">
-          {!viewingCurrent && (
-            <button
-              type="button"
-              className="activity-today"
-              onClick={() => {
-                const cur = new Date(today ?? Date.now());
-                setCursor({ year: cur.getFullYear(), month: cur.getMonth() });
-                setSelected(null);
-              }}
-            >
-              Bulan ini
-            </button>
-          )}
-          <button
-            type="button"
-            className="activity-arrow"
-            aria-label={`Bulan sebelumnya (${prevTitle})`}
-            title={prevTitle}
-            onClick={() => {
-              setCursor((prev) => shiftMonth(prev.year, prev.month, -1));
-              setSelected(null);
-            }}
-          >
-            <ChevronLeft size={14} strokeWidth={2.3} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="activity-arrow"
-            aria-label={`Bulan berikutnya (${nextTitle})`}
-            title={nextTitle}
-            onClick={() => {
-              setCursor((prev) => shiftMonth(prev.year, prev.month, 1));
-              setSelected(null);
-            }}
-          >
-            <ChevronRight size={14} strokeWidth={2.3} aria-hidden="true" />
-          </button>
-        </div>
+        <p className="activity-label">
+          <i aria-hidden="true" />
+          Aktivitas
+        </p>
+        <p className="activity-total" aria-live="polite">
+          {model.total} update isi file
+        </p>
       </header>
-
-      <div
-        className="heatmap"
-        role="grid"
-        aria-label={`Heatmap aktivitas ${month.title}: ${month.total} update isi file pada ${month.activeDays} hari`}
-        data-month={month.title}
-        data-total={month.total}
-      >
-        <div className="heatmap-weekdays" role="row">
-          {HEAT_WEEKDAYS.map((wd) => (
-            <span key={wd} role="columnheader" className="heatmap-weekday">{wd}</span>
-          ))}
-        </div>
-        {month.weeks.map((week, r) => (
-          <div className="heatmap-week" role="row" key={`${month.year}-${month.month}-w${r}`}>
-            {week.map((cell) => (
-              <HeatDay
-                key={cell.key}
-                cell={cell}
-                selected={selected === cell.key}
-                onSelect={() => setSelected((prev) => (prev === cell.key ? null : cell.key))}
-              />
-            ))}
-          </div>
-        ))}
+      <div className="activity-calendar" ref={wrapRef}>
+        <LocaleProvider locale="id-ID">
+          <HeatCalendar
+            weeks={model.weeks}
+            maxCount={model.maxCount}
+            values={model.values}
+            endDate={endDate}
+            color="var(--heat-accent)"
+            unit="update"
+            labels={HEAT_LABELS}
+            className="activity-heat-calendar"
+          >
+            <HeatCalendarGrid>
+              <HeatCalendarTooltip />
+            </HeatCalendarGrid>
+            <HeatCalendarLegend />
+          </HeatCalendar>
+        </LocaleProvider>
       </div>
-
-      <footer className="activity-foot">
-        <span className="activity-total" aria-live="polite">
-          {selectedCell
-            ? `${selectedCell.count > 0 ? `${selectedCell.count} update isi file` : 'Tidak ada update isi file'} · ${selectedCell.day} ${shortMonthTitle(cursor.year, cursor.month)}`
-            : `${month.total} update isi file`}
-        </span>
-        <span className="activity-legend" aria-label="Skala warna: sedikit ke banyak update">
-          <span>Sedikit</span>
-          {[0, 1, 2, 3, 4].map((level) => (
-            <i key={level} className={`heat-swatch is-l${level}`} data-level={level} aria-hidden="true" />
-          ))}
-          <span>Banyak</span>
-        </span>
-      </footer>
     </section>
-  );
-}
-
-function HeatDay({
-  cell,
-  selected,
-  onSelect,
-}: {
-  cell: HeatCell;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const className = [
-    'heat-cell',
-    `is-l${cell.level}`,
-    cell.inMonth ? '' : 'is-outside',
-    cell.isToday ? 'is-today' : '',
-    cell.isFuture ? 'is-future' : '',
-    selected ? 'is-selected' : '',
-    cell.count > 0 ? 'has-activity' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const label = heatCellLabel(cell);
-  if (!cell.inMonth) {
-    return (
-      <span
-        role="gridcell"
-        aria-label={label}
-        aria-disabled="true"
-        className={className}
-        data-date={cell.key}
-        data-count="0"
-        data-level="0"
-      >
-        <span className="heat-day">{cell.day}</span>
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      role="gridcell"
-      className={className}
-      aria-label={label}
-      aria-pressed={selected}
-      data-date={cell.key}
-      data-count={cell.count}
-      data-level={cell.level}
-      title={label}
-      onClick={onSelect}
-    >
-      <span className="heat-day">{cell.day}</span>
-    </button>
   );
 }

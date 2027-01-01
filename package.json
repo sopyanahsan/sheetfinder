@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.1",
     "@fontsource-variable/geist": "^6.0.2",
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.1",

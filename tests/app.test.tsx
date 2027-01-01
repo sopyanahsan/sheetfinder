@@ -279,29 +279,28 @@ describe('App — initial load and views', () => {
     expect(document.querySelector('.app-shell')).not.toBeNull();
   });
 
-  it('renders the Activity Heatmap with one cell per calendar day and valid-update buckets', async () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const key = (d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const other = now.getDate() === 15 ? 16 : 15;
+  it('renders the Activity Heatmap (Heat Calendar) with weekly cells and valid-update buckets', async () => {
+    // 15 Jan 2026 is a Thursday: 2 valid-update days in the last grid column.
     backend.activity = [
-      { date: key(now.getDate()), count: 3 },
-      { date: key(other), count: 1 },
+      { date: '2026-01-12', count: 1 },
+      { date: '2026-01-15', count: 3 },
     ];
     await renderApp();
     const heat = screen.getByRole('region', { name: 'Heatmap aktivitas' });
-    expect(within(heat).getAllByRole('gridcell').filter((c) => c.getAttribute('aria-disabled') !== 'true')).toHaveLength(daysInMonth);
-    const todayCell = heat.querySelector('.heat-cell.is-today') as HTMLElement;
-    expect(todayCell).toHaveAttribute('data-count', '3');
-    expect(todayCell).toHaveAttribute('data-level', '4');
-    const otherCell = heat.querySelector(`[data-date="${key(other)}"]`) as HTMLElement;
-    expect(otherCell).toHaveAttribute('data-count', '1');
-    expect(otherCell).toHaveAttribute('data-level', '1');
-    expect(heat.querySelector('.activity-total')?.textContent).toBe('4 update isi file');
-    // Days without valid updates stay at level 0 (never lit).
-    expect(heat.querySelectorAll('.heat-cell.is-l0:not(.is-outside)')).toHaveLength(daysInMonth - 2);
+    // jsdom has no layout, so the panel keeps the component default of 16 week columns.
+    expect(heat).toHaveAttribute('data-weeks', '16');
+    expect(heat).toHaveAttribute('data-end', '2026-01-15');
+    expect(heat).toHaveAttribute('data-total', '4');
+    // 16 weeks x 7 days = 112 cells minus the 3 future days (Fri/Sat/Sun after Thu 15 Jan).
+    const cells = [...heat.querySelectorAll<HTMLButtonElement>('[data-heat-cell]')];
+    expect(cells).toHaveLength(109);
+    // Heatmap squares carry no date/number text (dates live in the tooltip/aria-label).
+    expect(cells.every((c) => c.textContent === '')).toBe(true);
+    // Last column (w=15): Monday has 1 update, Thursday (d=3) has 3 updates.
+    expect(heat.querySelector('[data-heat-cell="15-0"]')?.getAttribute('aria-label')).toMatch(/1 update/);
+    expect(heat.querySelector('[data-heat-cell="15-3"]')?.getAttribute('aria-label')).toMatch(/3 update/);
+    expect(heat.querySelector('[data-heat-cell="15-2"]')?.getAttribute('aria-label')).toMatch(/0 update/);
+    expect(heat.textContent).toContain('4 update isi file');
   });
 
   it('loads the catalog, shows per-view KPIs and the calendar widget, and selects the top card once', async () => {
@@ -314,9 +313,10 @@ describe('App — initial load and views', () => {
       { label: 'File Cloud', value: '7' },
       { label: 'Link Online', value: '4' },
     ]);
-    // Middle panel: the activity heatmap lists every calendar day of the displayed month.
-    expect(screen.getByRole('region', { name: 'Heatmap aktivitas' })).toBeInTheDocument();
-    expect(document.querySelectorAll('.heat-cell:not(.is-outside)')).toHaveLength(31);
+    // Middle panel: the Heat Calendar weekly activity heatmap renders without dates inside cells.
+    const heatmap = screen.getByRole('region', { name: 'Heatmap aktivitas' });
+    expect(heatmap.querySelectorAll('[data-heat-cell]').length).toBeGreaterThan(90);
+    expect([...heatmap.querySelectorAll('[data-heat-cell]')].every((c) => c.textContent === '')).toBe(true);
 
     // The old readiness + Jam Kerja cards are gone; only the calendar & clock card remains beside KPI.
     expect(screen.queryByText('Kesiapan Koleksi')).toBeNull();
