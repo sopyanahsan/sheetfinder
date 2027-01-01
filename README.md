@@ -214,6 +214,17 @@ Bentuk `SpreadsheetItem`: `{ id, name, job, sourceType, locationPath, driveFileI
 - Server lokal mengikat `127.0.0.1`; jangan bind ke `0.0.0.0` di jaringan yang tidak dipercaya. Di hosting, lindungi endpoint dengan autentikasi tambahan bila perlu.
 - CORS API mengizinkan origin mana pun untuk `/api/*` karena autentikasi memakai header `X-Workspace-Id` (bukan cookie) dan kredensial tidak pernah dikirim.
 
+## Kokonut UI
+
+Komponen UI tambahan diambil dari [Kokonut UI](https://kokonutui.com) (registry shadcn/ui) dengan Tailwind CSS v4.
+
+- `components.json` — style `radix-nova`, CSS `src/styles/index.css`, alias `@/*` → `src/*`, dan registry `"@kokonutui": "https://kokonutui.com/r/{name}.json"`.
+- Tailwind CSS v4 aktif lewat plugin `@tailwindcss/vite` dan `@import "tailwindcss";` di `src/styles/index.css`; `index.html` memakai `<html class="dark">` dan variabel tema `.dark` diselaraskan dengan palet SheetFinder (`--card #1c2022`, `--background #101314`, `--primary #b4ff29`). Token teks redup milik SheetFinder memakai nama `--sf-muted` agar tidak berbenturan dengan `--muted` milik shadcn.
+- Helper `cn` ada di `src/lib/utils.ts` (dipasang dari registry `utils` Kokonut: `clsx` + `tailwind-merge`), bersama komponen dasar `src/components/ui/button.tsx`.
+- Cara menambah komponen: `npx shadcn@latest add @kokonutui/<name>` (menulis ke `src/components/kokonutui/<name>.tsx` dan memasang dependensinya). Aturan agen ada di `AGENTS.md`.
+- MCP server `kokonutui` (`https://kokonutui.com/mcp`, Streamable HTTP tanpa auth) terdaftar di konfigurasi global OpenCode; bisa mencari komponen dengan `search_components` / `get_component`.
+- Splash loader yang sedang dipakai (`src/components/kokonutui/loader.tsx` + CSS `.sf-loader*`) adalah port CSS dari komponen `loader` Kokonut agar tidak bergantung pada utility class; registry tetap bisa dipakai untuk komponen berikutnya.
+
 ## Struktur proyek
 
 ```

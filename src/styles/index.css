@@ -1,3 +1,10 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
 /* SheetFinder — global styles. Full-page dark shell (topbar, header, KPI + readiness,
    filters, light panel) that fills the viewport on every screen size. */
 
@@ -13,7 +20,8 @@
   --frame-border: #0b0d0f;
   --bar: #2a2f33;
   --white: #ffffff;
-  --muted: #9ca3af;
+  --sf-muted: #9ca3af;
+  --muted: oklch(0.97 0 0);
   --soft: #d1d5db;
   --dim: #8a93a0;
   --ink: #111415;
@@ -23,6 +31,36 @@
   --font-ui: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   --font-body: 'Inter Variable', Inter, 'Segoe UI', sans-serif;
   --font-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 *,
@@ -516,7 +554,7 @@ button:disabled {
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.6px;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .ms-count {
@@ -656,7 +694,7 @@ button:disabled {
   font-size: 10.5px;
   font-weight: 500;
   line-height: 13px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -701,7 +739,7 @@ button:disabled {
   font-size: 10px;
   font-weight: 500;
   line-height: 13px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -803,7 +841,7 @@ button:disabled {
   font-size: 9.5px;
   font-weight: 500;
   line-height: 13px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1063,7 +1101,7 @@ button:disabled {
   font-size: 9.5px;
   font-weight: 500;
   line-height: 11px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
 }
 
@@ -1092,7 +1130,7 @@ button:disabled {
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .calendar-date {
@@ -1193,7 +1231,7 @@ button:disabled {
     margin-top: 2px;
     font-size: 13px;
     line-height: 17px;
-    color: var(--muted);
+    color: var(--sf-muted);
   }
 }
 
@@ -1447,7 +1485,7 @@ button:disabled {
   position: absolute;
   right: 12px;
   top: 11px;
-  color: var(--muted);
+  color: var(--sf-muted);
   pointer-events: none;
   transition:
     transform 0.18s ease,
@@ -1540,7 +1578,7 @@ button:disabled {
   position: absolute;
   left: 12px;
   top: 11px;
-  color: var(--muted);
+  color: var(--sf-muted);
   pointer-events: none;
   transition: color 0.18s ease;
 }
@@ -1586,7 +1624,7 @@ button:disabled {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2054,7 +2092,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 9.5px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--sf-muted);
   line-height: 1;
 }
 
@@ -2901,7 +2939,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 11.5px;
   line-height: 16px;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .modal-close {
@@ -3033,7 +3071,7 @@ button:disabled {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3140,7 +3178,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 11.5px;
   line-height: 15px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3249,7 +3287,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 10.5px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .detail-modal .todo-list {
@@ -3544,7 +3582,7 @@ button:disabled {
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3613,7 +3651,7 @@ button:disabled {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4051,8 +4089,8 @@ button:disabled {
   top: 50%;
   width: 6px;
   height: 6px;
-  border-right: 1.6px solid var(--muted);
-  border-bottom: 1.6px solid var(--muted);
+  border-right: 1.6px solid var(--sf-muted);
+  border-bottom: 1.6px solid var(--sf-muted);
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
@@ -4119,7 +4157,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 11.5px;
   line-height: 16px;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .jobs-close {
@@ -4221,7 +4259,7 @@ button:disabled {
   text-transform: none;
   font-weight: 500;
   font-size: 10px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
 }
 
@@ -4291,7 +4329,7 @@ button:disabled {
   padding: 0 9px;
   border-radius: 11px;
   background: #252a2e;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   font-family: var(--font-body);
@@ -4374,7 +4412,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 11px;
   line-height: 1.5;
-  color: var(--muted);
+  color: var(--sf-muted);
   text-align: center;
 }
 
@@ -4440,7 +4478,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 11px;
   line-height: 15px;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .drawer-close {
@@ -4491,7 +4529,7 @@ button:disabled {
   border: 0;
   border-radius: 14px;
   background: transparent;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4643,7 +4681,7 @@ button:disabled {
   font-size: 9.5px;
   font-weight: 600;
   line-height: 13px;
-  color: var(--muted);
+  color: var(--sf-muted);
   white-space: nowrap;
 }
 
@@ -4775,7 +4813,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 10.5px;
   line-height: 15px;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .d-kv strong {
@@ -4838,7 +4876,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 10.5px;
   line-height: 1.55;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .d-note:last-child {
@@ -4918,7 +4956,7 @@ button:disabled {
   font-family: var(--font-body);
   font-size: 10.5px;
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--sf-muted);
 }
 
 .d-shortcut:first-child {
@@ -5057,7 +5095,7 @@ button:disabled {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--sf-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5553,9 +5591,6 @@ button:disabled {
   }
 }
 
-
-
-
 /* ---------------------------------------------------------------- workspace buttons (Supabase migration) */
 /* Small additions only: same tokens/radii/sizes as .sort-btn and .add-btn, placed beside them. */
 .share-btn {
@@ -5767,4 +5802,93 @@ button:disabled {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Geist Variable', sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--sf-muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: #101314;
+  --foreground: #f4f5f7;
+  --card: #1c2022;
+  --card-foreground: #f4f5f7;
+  --popover: #1c2022;
+  --popover-foreground: #f4f5f7;
+  --primary: #b4ff29;
+  --primary-foreground: #111415;
+  --secondary: #24292c;
+  --secondary-foreground: #f4f5f7;
+  --muted: #24292c;
+  --muted-foreground: #9ca3af;
+  --accent: #24292c;
+  --accent-foreground: #f4f5f7;
+  --destructive: #ff4d5e;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #b4ff29;
+  --chart-1: #b4ff29;
+  --chart-2: #c58bff;
+  --chart-3: #ffd24d;
+  --chart-4: #7cc4ff;
+  --chart-5: #ff8a94;
+  --sidebar: #1c2022;
+  --sidebar-foreground: #f4f5f7;
+  --sidebar-primary: #b4ff29;
+  --sidebar-primary-foreground: #111415;
+  --sidebar-accent: #24292c;
+  --sidebar-accent-foreground: #f4f5f7;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #b4ff29;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
