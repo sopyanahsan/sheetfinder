@@ -933,7 +933,16 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     let dialog = await openReset();
     expect(within(dialog).getByText('Langkah 1 dari 2')).toBeInTheDocument();
     expect(within(dialog).getByText(WS)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Lanjutkan' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/Workspace di browser ini akan diganti dengan yang kosong/)).toBeInTheDocument();
+    const nextBtn = within(dialog).getByRole('button', { name: 'Lanjutkan' });
+    const phraseInput = within(dialog).getByLabelText('Ketik RESET WORKSPACE untuk konfirmasi');
+    expect(phraseInput).toHaveFocus();
+    expect(nextBtn).toBeDisabled();
+    await user.type(phraseInput, 'reset workspace');
+    expect(nextBtn).toBeDisabled();
+    await user.clear(phraseInput);
+    await user.type(phraseInput, 'RESET WORKSPACE');
+    expect(nextBtn).toBeEnabled();
     expect(backend.initCalls).toBe(0);
     await user.click(within(dialog).getByRole('button', { name: 'Batal' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -942,6 +951,8 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     expect(document.querySelectorAll('.card')).toHaveLength(11);
 
     dialog = await openReset();
+    const phraseInput2 = within(dialog).getByLabelText('Ketik RESET WORKSPACE untuk konfirmasi');
+    await user.type(phraseInput2, 'RESET WORKSPACE');
     await user.click(within(dialog).getByRole('button', { name: 'Lanjutkan' }));
     const holdDialog = await screen.findByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
     expect(within(holdDialog).getByText('Langkah 2 dari 2')).toBeInTheDocument();
@@ -960,6 +971,7 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Reset workspace' }));
     const step1 = await screen.findByRole('alertdialog', { name: 'Reset workspace ini?' });
+    await user.type(within(step1).getByLabelText('Ketik RESET WORKSPACE untuk konfirmasi'), 'RESET WORKSPACE');
     await user.click(within(step1).getByRole('button', { name: 'Lanjutkan' }));
     const step2 = await screen.findByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
     const holdBtn = within(step2).getByRole('button', { name: 'Tahan untuk reset workspace' });
@@ -980,6 +992,7 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     backend.nextInitId = fresh;
     await user.click(screen.getByRole('button', { name: 'Reset workspace' }));
     const step1 = await screen.findByRole('alertdialog', { name: 'Reset workspace ini?' });
+    await user.type(within(step1).getByLabelText('Ketik RESET WORKSPACE untuk konfirmasi'), 'RESET WORKSPACE');
     await user.click(within(step1).getByRole('button', { name: 'Lanjutkan' }));
     const step2 = await screen.findByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
     const holdBtn = within(step2).getByRole('button', { name: 'Tahan untuk reset workspace' });

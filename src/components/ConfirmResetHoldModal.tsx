@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { LoaderCircle, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import HoldButton from './kokonutui/hold-button';
 import { useEscape, useFocusTrap } from '../lib/hooks';
 
@@ -45,18 +45,13 @@ export function ConfirmResetHoldModal({ workspaceId, busy, onCancel, onConfirm }
         <p className="confirm-step">Langkah 2 dari 2</p>
         <h2 className="confirm-title" id="sf-reset-hold-title">Konfirmasi reset workspace</h2>
         <p className="confirm-text" id="sf-reset-hold-desc">
-          Tekan dan tahan tombol di bawah ini selama 1,2 detik untuk menyelesaikan reset. Workspace
-          ini akan dilupakan di browser ini dan workspace baru yang kosong akan dibuat.
+          Tahan tombol selama 1,2 detik untuk menyelesaikan reset. Data lama tetap aman di database.
         </p>
         {workspaceId && (
           <p className="confirm-note">
             <span>Workspace sekarang: <code className="ws-code">{workspaceId}</code></span>
           </p>
         )}
-        <p className="confirm-note confirm-hold-note">
-          <ShieldAlert size={13} strokeWidth={1.9} aria-hidden="true" />
-          <span>Data lama tetap aman di database dan bisa dibuka lagi lewat tautan workspace lama.</span>
-        </p>
         <div className="confirm-actions reset-hold-actions">
           <button type="button" className="btn-ghost" ref={cancelRef} onClick={onCancel} disabled={busy}>Batal</button>
           <HoldButton
