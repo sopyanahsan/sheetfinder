@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { id as localeId } from 'date-fns/locale';
+import { CalendarDays, ChevronDown } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { buildCalendarMonth, clockParts, dateKey } from '../lib/calendar';
 
@@ -9,15 +10,19 @@ export interface CalendarClockCardProps {
 }
 
 const startOfDay = (date: Date): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const sameDay = (a: Date, b: Date): boolean => dateKey(a) === dateKey(b);
 
 /**
- * Summary card beside the KPI card: interactive shadcn calendar (month/year dropdowns, selected
- * day), a live local clock, and the full Indonesian date.
+ * Compact summary card beside the KPI card: a live local clock and a clickable date. The shadcn
+ * calendar opens as a popover only when the date is clicked, with a "Hari ini" button whenever the
+ * view or selection leaves today.
  */
 export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
   const [tick, setTick] = useState(() => Date.now());
+  const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Date | undefined>(() => startOfDay(new Date(now ?? tick)));
   const [month, setMonth] = useState<Date>(() => startOfDay(new Date(now ?? tick)));
+  const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (now !== undefined) return;
@@ -32,38 +37,45 @@ export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
     setMonth(day);
   }, [now]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (cardRef.current && !cardRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
   const date = new Date(now ?? tick);
-  const calendar = buildCalendarMonth(date);
   const clock = clockParts(date);
+  const today = startOfDay(date);
+  const chosen = selected ?? today;
+  const shown = buildCalendarMonth(chosen);
+  const viewingOtherMonth = month.getFullYear() !== today.getFullYear() || month.getMonth() !== today.getMonth();
+  const canReturnToday = viewingOtherMonth || !sameDay(chosen, today);
+
+  const goToday = () => {
+    const current = startOfDay(new Date(now ?? tick));
+    setSelected(current);
+    setMonth(current);
+  };
 
   return (
-    <section className="ready-card calendar-card" aria-label="Kalender dan jam">
+    <section
+      className={`ready-card calendar-card${open ? ' is-open' : ''}`}
+      aria-label="Kalender dan jam"
+      ref={cardRef}
+    >
       <div className="calendar-layout">
-        <div className="calendar-month">
-          <Calendar
-            mode="single"
-            selected={selected}
-            onSelect={(day) => {
-              if (!day) return;
-              const picked = startOfDay(day);
-              setSelected(picked);
-              setMonth(picked);
-            }}
-            month={month}
-            onMonthChange={setMonth}
-            defaultMonth={month}
-            today={startOfDay(date)}
-            locale={localeId}
-            weekStartsOn={1}
-            showOutsideDays
-            captionLayout="dropdown"
-            startMonth={new Date(2000, 0)}
-            endMonth={new Date(2040, 11)}
-            className="calendar-widget"
-            aria-label={`Kalender ${calendar.title}`}
-          />
-        </div>
-
         <div className="calendar-now">
           <div className="calendar-clock">
             <p className="calendar-clock-label">
@@ -77,11 +89,61 @@ export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
               </time>
             </p>
           </div>
-          <div className="calendar-date" data-selected-day={selected ? dateKey(selected) : undefined}>
-            <p className="calendar-weekday">{calendar.weekdayLong}</p>
-            <p className="calendar-full-date">{calendar.dateLabel}</p>
-          </div>
+
+          <button
+            type="button"
+            className="calendar-trigger"
+            onClick={() => setOpen((v) => !v)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls="calendar-popover"
+            aria-label={`Tanggal ${shown.weekdayLong}, ${shown.dateLabel}. ${open ? 'Tutup kalender' : 'Buka kalender'}`}
+          >
+            <span className="calendar-trigger-icon" aria-hidden="true">
+              <CalendarDays size={16} strokeWidth={2} />
+            </span>
+            <span className="calendar-date" data-selected-day={dateKey(chosen)}>
+              <span className="calendar-weekday">{shown.weekdayLong}</span>
+              <span className="calendar-full-date">{shown.dateLabel}</span>
+            </span>
+            <ChevronDown className="calendar-trigger-chevron" size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
         </div>
+
+        {open && (
+          <div className="calendar-popover" id="calendar-popover" role="dialog" aria-label="Pilih tanggal">
+            <Calendar
+              mode="single"
+              selected={selected}
+              onSelect={(day) => {
+                if (!day) return;
+                const picked = startOfDay(day);
+                setSelected(picked);
+                setMonth(picked);
+                setOpen(false);
+              }}
+              month={month}
+              onMonthChange={setMonth}
+              defaultMonth={month}
+              today={today}
+              locale={localeId}
+              weekStartsOn={1}
+              showOutsideDays
+              captionLayout="dropdown"
+              startMonth={new Date(2000, 0)}
+              endMonth={new Date(2040, 11)}
+              className="calendar-widget"
+              aria-label={`Kalender ${buildCalendarMonth(month).title}`}
+            />
+            {canReturnToday && (
+              <div className="calendar-popover-foot">
+                <button type="button" className="calendar-today-btn" onClick={goToday}>
+                  Hari ini
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

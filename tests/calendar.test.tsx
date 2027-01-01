@@ -54,13 +54,27 @@ describe('calendar helpers', () => {
 });
 
 describe('CalendarClockCard — Kalender dan jam widget', () => {
-  it('renders the shadcn calendar, today highlight, live clock and full Indonesian date', () => {
+  it('hides the calendar until the date is clicked, then shows the shadcn calendar', () => {
     const { container } = render(<CalendarClockCard now={at(2026, 11, 31, 23, 14, 23).getTime()} />);
     const card = screen.getByRole('region', { name: 'Kalender dan jam' });
     expect(card).toHaveClass('ready-card', 'calendar-card');
+    expect(card).not.toHaveClass('is-open');
 
+    // Hidden by default: only clock + date trigger; no calendar grid/popover yet.
+    expect(container.querySelector('.calendar-widget')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Pilih tanggal' })).toBeNull();
+    const trigger = within(card).getByRole('button', { name: /Buka kalender/ });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Kamis');
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
+
+    fireEvent.click(trigger);
+    expect(card).toHaveClass('is-open');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: 'Pilih tanggal' })).toBeInTheDocument();
     const calendar = container.querySelector('.calendar-widget');
     expect(calendar).not.toBeNull();
+
     const grid = within(card).getByRole('grid', { name: 'Desember 2026' });
     expect(Array.from(grid.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
       'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min',
@@ -78,40 +92,57 @@ describe('CalendarClockCard — Kalender dan jam widget', () => {
     expect(container.querySelectorAll('.rdp-outside')).toHaveLength(4);
     expect(container.querySelectorAll('[data-today="true"]')).toHaveLength(1);
     expect(container.querySelector('[data-selected-single="true"]')).toHaveTextContent('31');
+    // On today / current month no "Hari ini" shortcut is needed.
+    expect(screen.queryByRole('button', { name: 'Hari ini' })).toBeNull();
 
     expect(within(card).getByText('Waktu lokal')).toBeInTheDocument();
     const time = card.querySelector('time');
     expect(time).toHaveAttribute('datetime', at(2026, 11, 31, 23, 14, 23).toISOString());
     expect(time).toHaveTextContent('23:14:23');
-    expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Kamis');
-    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
   });
 
-  it('selects a day when clicked and can switch months from the dropdown', async () => {
+  it('selects a day, closes the popover, and shows Hari ini after navigating away', () => {
     const { container } = render(<CalendarClockCard now={at(2026, 11, 31, 10, 0, 0).getTime()} />);
     const card = screen.getByRole('region', { name: 'Kalender dan jam' });
-    const day15 = within(card).getByRole('button', { name: /15/ });
-    day15.click();
-    await screen.findByText('15', { selector: '[data-selected-single="true"]' });
-    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
 
+    fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
+    fireEvent.click(within(card).getByRole('button', { name: /15/ }));
+    expect(screen.queryByRole('dialog', { name: 'Pilih tanggal' })).toBeNull();
+    expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Selasa');
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('15 Desember 2026');
+
+    // Reopen: a different day is selected so Hari ini appears; navigate month/year too.
+    fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
+    expect(within(card).getByRole('button', { name: 'Hari ini' })).toBeInTheDocument();
     const monthSelect = container.querySelector('.rdp-months_dropdown') as HTMLSelectElement;
     fireEvent.change(monthSelect, { target: { value: '0' } });
     const yearSelect = container.querySelector('.rdp-years_dropdown') as HTMLSelectElement;
     fireEvent.change(yearSelect, { target: { value: '2027' } });
     expect(within(card).getByRole('grid', { name: 'Januari 2027' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Hari ini' })).toBeInTheDocument();
+
+    // Hari ini returns the month/view and selection to today.
+    fireEvent.click(within(card).getByRole('button', { name: 'Hari ini' }));
+    expect(within(card).getByRole('grid', { name: 'Desember 2026' })).toBeInTheDocument();
+    expect(container.querySelector('[data-selected-single="true"]')).toHaveTextContent('31');
+    expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Kamis');
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
+    expect(within(card).queryByRole('button', { name: 'Hari ini' })).toBeNull();
   });
 
   it('updates month, weekday, date and today marker when the timestamp crosses midnight', () => {
     const { rerender, container } = render(<CalendarClockCard now={at(2026, 11, 31, 23, 59, 59).getTime()} />);
-    expect(within(container).getByRole('grid', { name: 'Desember 2026' })).toBeInTheDocument();
-    expect(container.querySelector('[data-today="true"]')).toHaveTextContent('31');
+    const card = screen.getByRole('region', { name: 'Kalender dan jam' });
+    expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Kamis');
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
 
     rerender(<CalendarClockCard now={at(2027, 0, 1, 0, 0, 5).getTime()} />);
-    expect(within(container).getByRole('grid', { name: 'Januari 2027' })).toBeInTheDocument();
     expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Jumat');
     expect(container.querySelector('.calendar-full-date')).toHaveTextContent('1 Januari 2027');
     expect(container.querySelector('time')).toHaveTextContent('00:00:05');
+
+    fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
+    expect(within(container).getByRole('grid', { name: 'Januari 2027' })).toBeInTheDocument();
     expect(container.querySelectorAll('[data-today="true"]')).toHaveLength(1);
     expect(container.querySelector('[data-today="true"]')).toHaveTextContent('1');
   });

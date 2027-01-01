@@ -109,18 +109,36 @@ test.describe('SheetFinder', () => {
     await expect(page.getByRole('region', { name: 'Jam Kerja' })).toHaveCount(0);
     await expect(page.locator('.work-card')).toHaveCount(0);
 
-    // Calendar + clock card beside the KPI card: shadcn calendar, one today marker, live clock.
+    // Calendar + clock card beside the KPI card: calendar hidden until the date is clicked.
     const calendarCard = page.getByRole('region', { name: 'Kalender dan jam' });
     await expect(calendarCard).toBeVisible();
     await expect(calendarCard.getByText('Waktu lokal')).toBeVisible();
+    await expect(calendarCard.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+    await expect(calendarCard.locator('.calendar-full-date')).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+    await expect(calendarCard.locator('.calendar-widget')).toHaveCount(0);
+    const dateTrigger = calendarCard.getByRole('button', { name: /Buka kalender/ });
+    await expect(dateTrigger).toHaveAttribute('aria-expanded', 'false');
+    await dateTrigger.click();
     await expect(calendarCard.locator('.calendar-widget')).toBeVisible();
+    await expect(calendarCard.getByRole('dialog', { name: 'Pilih tanggal' })).toBeVisible();
     await expect(calendarCard.locator('.rdp-month_grid')).toBeVisible();
     await expect(calendarCard.locator('[data-today="true"]')).toHaveCount(1);
     await expect(calendarCard.locator('[data-selected-single="true"]')).toHaveCount(1);
     await expect(calendarCard.locator('.rdp-months_dropdown')).toHaveCount(1);
     await expect(calendarCard.locator('.rdp-years_dropdown')).toHaveCount(1);
-    await expect(calendarCard.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
-    await expect(calendarCard.locator('.calendar-full-date')).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+    await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toHaveCount(0);
+    // Navigate month/year: the Hari ini button appears and restores today.
+    const yearSelect = calendarCard.locator('.rdp-years_dropdown');
+    const currentYear = await yearSelect.inputValue();
+    await yearSelect.selectOption(currentYear === '2027' ? '2028' : '2027');
+    const monthSelect = calendarCard.locator('.rdp-months_dropdown');
+    const currentMonth = await monthSelect.inputValue();
+    await monthSelect.selectOption(currentMonth === '0' ? '1' : '0');
+    await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toBeVisible();
+    await calendarCard.getByRole('button', { name: 'Hari ini' }).click();
+    await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(calendarCard.locator('.calendar-widget')).toHaveCount(0);
 
     // Link cards show the auto-detected service logo instead of the generic "LNK" badge.
     await expect(page.locator('.card', { hasText: 'Anggaran Operasional 2027' }).locator('.link-badge')).toHaveAttribute('data-link-kind', 'gs');

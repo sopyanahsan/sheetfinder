@@ -674,19 +674,18 @@ button:disabled {
 /* ---------------------------------------------------------------- summary row (KPI + calendar) */
 .summary-row {
   position: relative;
-  z-index: 2;
+  z-index: 9;
   flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
+  align-items: start;
   gap: 14px;
 }
 
-/* KPI card fills the height of the taller shadcn calendar card and centres its content. */
+/* KPI card keeps its compact three-row layout (KPI row, bars, job chips). */
 .summary-row > .kpi-card {
-  height: auto;
+  height: 122px;
   min-height: 122px;
-  justify-content: center;
 }
 
 /* ---------------------------------------------------------------- KPI card */
@@ -1006,26 +1005,236 @@ button:disabled {
 
 /* ---------------------------------------------------------------- calendar + clock widget */
 .calendar-card {
-  padding: 12px 14px;
-  height: auto;
-  min-height: 122px;
-  align-self: stretch;
+  position: relative;
+  width: 420px;
+  max-width: 100%;
+  height: 122px;
+  padding: 12px 16px;
+  overflow: visible;
+}
+
+.calendar-card.is-open {
+  z-index: 30;
 }
 
 .calendar-layout {
+  position: relative;
   width: 100%;
   height: 100%;
   min-width: 0;
   display: flex;
-  align-items: stretch;
-  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.calendar-month {
-  flex: none;
+.calendar-now {
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calendar-clock {
+  min-width: 0;
+}
+
+.calendar-clock-label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+  color: var(--sf-muted);
+  white-space: nowrap;
+}
+
+.calendar-clock-label i {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+.calendar-clock-time {
+  margin: 4px 0 0;
+  font-family: var(--font-ui);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.9px;
+  color: var(--white);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-sec {
+  margin-left: 1px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--sf-muted);
+}
+
+.calendar-trigger {
+  flex: none;
+  min-width: 0;
+  max-width: 240px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: -6px;
+  padding: 6px 9px 6px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.calendar-trigger:hover,
+.calendar-trigger[aria-expanded='true'] {
+  background: rgba(180, 255, 41, 0.08);
+  border-color: rgba(180, 255, 41, 0.32);
+}
+
+.calendar-trigger:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.calendar-trigger-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: rgba(180, 255, 41, 0.12);
+  color: var(--lime);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.calendar-date {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.calendar-weekday {
+  display: block;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  color: var(--white);
+  white-space: nowrap;
+}
+
+.calendar-full-date {
+  display: block;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--sf-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-trigger-chevron {
+  flex: none;
+  color: var(--sf-muted);
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+
+.calendar-trigger[aria-expanded='true'] .calendar-trigger-chevron {
+  transform: rotate(180deg);
+  color: var(--lime);
+}
+
+/* Popover: only mounted after the date trigger is clicked. */
+.calendar-popover {
+  position: absolute;
+  top: calc(100% + 22px);
+  right: 0;
+  z-index: 40;
+  width: 242px;
+  padding: 8px;
+  border-radius: 18px;
+  background: #1c2022;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 22px 48px -16px rgba(0, 0, 0, 0.65);
+  animation: calendar-pop 0.16s ease-out;
+  transform-origin: top right;
+}
+
+.calendar-popover .calendar-widget {
+  width: 100%;
+}
+
+.calendar-popover-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 7px 2px 1px;
+}
+
+.calendar-today-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgba(180, 255, 41, 0.32);
+  border-radius: 9px;
+  background: rgba(180, 255, 41, 0.12);
+  color: var(--lime);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.calendar-today-btn:hover {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--ink);
+}
+
+.calendar-today-btn:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+@keyframes calendar-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* shadcn Calendar (react-day-picker) recoloured to the SheetFinder dark/lime theme. */
@@ -1034,7 +1243,7 @@ button:disabled {
   --cell-radius: 9px;
   width: fit-content;
   padding: 8px 8px 6px;
-  border-radius: 16px;
+  border-radius: 12px;
   background: #171a1b;
   color: var(--white);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
@@ -1219,122 +1428,36 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.calendar-now {
-  flex: 1 1 152px;
-  min-width: 150px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  padding-left: 18px;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.calendar-clock {
-  min-width: 0;
-}
-
-.calendar-clock-label {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 12px;
-  color: var(--sf-muted);
-  white-space: nowrap;
-}
-
-.calendar-clock-label i {
-  flex: none;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--lime);
-}
-
-.calendar-clock-time {
-  margin: 5px 0 0;
-  font-family: var(--font-ui);
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 34px;
-  letter-spacing: -1px;
-  color: var(--white);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.calendar-sec {
-  margin-left: 1px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--sf-muted);
-}
-
-.calendar-date {
-  min-width: 0;
-}
-
-.calendar-weekday {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 17px;
-  color: var(--lime);
-  white-space: nowrap;
-}
-
-.calendar-full-date {
-  margin: 2px 0 0;
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 15px;
-  color: var(--sf-muted);
-  white-space: nowrap;
-}
-
 @media (max-width: 960px) {
   .calendar-card {
-    width: fit-content;
-    max-width: 100%;
-  }
-
-  .calendar-layout {
-    justify-content: flex-start;
+    width: 100%;
   }
 }
 
 @media (max-width: 560px) {
   .calendar-card {
-    width: 100%;
-    padding: 10px;
+    padding: 10px 12px;
   }
 
-  .calendar-layout {
-    flex-direction: column;
-    gap: 10px;
+  .calendar-clock-time {
+    font-size: 27px;
+    line-height: 29px;
   }
 
-  .calendar-month {
-    justify-content: center;
-    width: 100%;
+  .calendar-trigger {
+    max-width: 210px;
+    gap: 7px;
+    padding: 6px 8px 6px 6px;
   }
 
-  .calendar-now {
-    flex: none;
-    min-width: 0;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 0 0;
-    border-left: 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  .calendar-popover {
+    width: min(242px, calc(100vw - 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-popover {
+    animation: none;
   }
 }
 

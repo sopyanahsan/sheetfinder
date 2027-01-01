@@ -291,9 +291,10 @@ describe('App — initial load and views', () => {
 
     const calendarCard = screen.getByRole('region', { name: 'Kalender dan jam' });
     expect(within(calendarCard).getByText('Waktu lokal')).toBeInTheDocument();
-    expect(calendarCard.querySelector('.calendar-widget')).not.toBeNull();
-    expect(calendarCard.querySelectorAll('[data-today="true"]')).toHaveLength(1);
-    expect(calendarCard.querySelectorAll('[data-selected-single="true"]')).toHaveLength(1);
+    expect(calendarCard.querySelector('.calendar-trigger')).toHaveAttribute('aria-expanded', 'false');
+    expect(calendarCard.querySelector('.calendar-widget')).toBeNull();
+    expect(calendarCard.querySelector('.calendar-weekday')).toHaveTextContent(/^[A-Z][a-z]+$/);
+    expect(calendarCard.querySelector('.calendar-full-date')).toHaveTextContent(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
     expect(calendarCard.querySelector('time')?.textContent).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(calendarCard.querySelector('.calendar-full-date')?.textContent).toMatch(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
 
