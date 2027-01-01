@@ -1120,25 +1120,47 @@ test.describe('SheetFinder', () => {
     await page.getByRole('button', { name: 'Salin Link Workspace' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(page.url()).origin}/?w=${E2E_WORKSPACE_ID}`);
 
-    // --- Reset Workspace: konfirmasi di dalam UI (role=alertdialog), bukan confirm() bawaan browser.
+    // --- Reset Workspace: konfirmasi 2 langkah di dalam UI (role=alertdialog), bukan confirm() bawaan browser.
     let nativeDialogs = 0;
     page.on('dialog', async (d) => { nativeDialogs += 1; await d.dismiss(); });
     await page.getByRole('button', { name: 'Reset workspace' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Reset workspace ini?' });
     await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Langkah 1 dari 2');
     await expect(dialog).toContainText(E2E_WORKSPACE_ID);
     await expect(dialog).toContainText('Data lama tidak dihapus dari database');
     await expect(dialog.getByRole('button', { name: 'Batal' })).toBeFocused();
 
-    // Batal: workspace tetap sama.
+    // Batal di langkah 1: workspace tetap sama.
     await dialog.getByRole('button', { name: 'Batal' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('.card')).toHaveCount(11);
     expect((await page.evaluate(() => JSON.parse(window.localStorage.getItem('sheetfinder.workspace.v1') || 'null')))?.id).toBe(E2E_WORKSPACE_ID);
 
-    // Konfirmasi: workspace baru dibuat, browser pindah ke workspace kosong, data lama tetap di database.
+    // Langkah 1 -> langkah 2: konfirmasi akhir memakai Kokonut Hold Button.
     await page.getByRole('button', { name: 'Reset workspace' }).click();
-    await page.getByRole('alertdialog', { name: 'Reset workspace ini?' }).getByRole('button', { name: 'Reset workspace' }).click();
+    await page.getByRole('alertdialog', { name: 'Reset workspace ini?' }).getByRole('button', { name: 'Lanjutkan' }).click();
+    const holdDialog = page.getByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
+    await expect(holdDialog).toBeVisible();
+    await expect(holdDialog).toContainText('Langkah 2 dari 2');
+    const holdBtn = holdDialog.getByRole('button', { name: 'Tahan untuk reset workspace' });
+    await expect(holdBtn).toBeVisible();
+
+    // Tap singkat tidak mereset apa pun.
+    await holdBtn.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(220);
+    await page.mouse.up();
+    await expect(holdDialog).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(11);
+    expect((await page.evaluate(() => JSON.parse(window.localStorage.getItem('sheetfinder.workspace.v1') || 'null')))?.id).toBe(E2E_WORKSPACE_ID);
+    await page.waitForTimeout(350);
+
+    // Tahan penuh 1,2 detik -> workspace baru dibuat, browser pindah ke workspace kosong.
+    await holdBtn.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(1450);
+    await page.mouse.up();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.locator('.toast-text')).toHaveText('Workspace baru dibuat');
     await expect(page.locator('.empty-title')).toHaveText('Belum ada spreadsheet tercatat');

@@ -921,7 +921,7 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     expect(copied).toBe(`${window.location.origin}/?w=${WS}`);
   });
 
-  it('Reset Workspace asks in-app (role=alertdialog), keeps the old workspace on cancel and creates a new one on confirm', async () => {
+  it('Reset Workspace asks twice in-app: step 1 explains, cancel keeps the workspace, step 2 cancels without resetting', async () => {
     const user = userEvent.setup();
     await renderApp();
     backend.initCalls = 0;
@@ -931,7 +931,9 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     };
 
     let dialog = await openReset();
+    expect(within(dialog).getByText('Langkah 1 dari 2')).toBeInTheDocument();
     expect(within(dialog).getByText(WS)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Lanjutkan' })).toBeInTheDocument();
     expect(backend.initCalls).toBe(0);
     await user.click(within(dialog).getByRole('button', { name: 'Batal' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -940,9 +942,32 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     expect(document.querySelectorAll('.card')).toHaveLength(11);
 
     dialog = await openReset();
-    await user.click(within(dialog).getByRole('button', { name: 'Reset workspace' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Lanjutkan' }));
+    const holdDialog = await screen.findByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
+    expect(within(holdDialog).getByText('Langkah 2 dari 2')).toBeInTheDocument();
+    expect(within(holdDialog).getByRole('button', { name: 'Tahan untuk reset workspace' })).toBeInTheDocument();
+    // Continuing to step 2 must not reset anything until the hold button completes.
+    expect(backend.initCalls).toBe(0);
+    await user.click(within(holdDialog).getByRole('button', { name: 'Batal' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(backend.initCalls).toBe(1);
+    expect(backend.initCalls).toBe(0);
+    expect(storedWorkspace()).toMatchObject({ id: WS });
+  });
+
+  it('Reset Workspace only resets after holding the Kokonut hold button in step 2', async () => {
+    await renderApp();
+    backend.initCalls = 0;
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Reset workspace' }));
+    const step1 = await screen.findByRole('alertdialog', { name: 'Reset workspace ini?' });
+    await user.click(within(step1).getByRole('button', { name: 'Lanjutkan' }));
+    const step2 = await screen.findByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
+    const holdBtn = within(step2).getByRole('button', { name: 'Tahan untuk reset workspace' });
+
+    fireEvent.keyDown(holdBtn, { key: ' ' });
+    await waitFor(() => expect(backend.initCalls).toBe(1), { timeout: 3000 });
+    fireEvent.keyUp(holdBtn, { key: ' ' });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     await waitFor(() => expect(screen.getByText('Workspace baru dibuat')).toBeInTheDocument());
     expect(storedWorkspace()).toMatchObject({ id: WS });
   });
@@ -954,9 +979,13 @@ describe('App — workspace tanpa akun (Supabase)', () => {
     const fresh = '99999999-9999-4999-8999-999999999999';
     backend.nextInitId = fresh;
     await user.click(screen.getByRole('button', { name: 'Reset workspace' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Reset workspace ini?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Reset workspace' }));
-    await waitFor(() => expect(storedWorkspace()).toMatchObject({ id: fresh }));
+    const step1 = await screen.findByRole('alertdialog', { name: 'Reset workspace ini?' });
+    await user.click(within(step1).getByRole('button', { name: 'Lanjutkan' }));
+    const step2 = await screen.findByRole('alertdialog', { name: 'Konfirmasi reset workspace' });
+    const holdBtn = within(step2).getByRole('button', { name: 'Tahan untuk reset workspace' });
+    fireEvent.keyDown(holdBtn, { key: ' ' });
+    await waitFor(() => expect(storedWorkspace()).toMatchObject({ id: fresh }), { timeout: 3000 });
+    fireEvent.keyUp(holdBtn, { key: ' ' });
     expect(storedWorkspace().id).not.toBe(WS);
     expect(backend.lastWorkspace).toBe(fresh);
   });

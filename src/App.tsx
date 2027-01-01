@@ -44,6 +44,7 @@ import { ImportConfirmModal, type PendingImport } from './components/ImportConfi
 import { JobsModal } from './components/JobsModal';
 import { Drawer } from './components/Drawer';
 import { ConfirmResetModal } from './components/ConfirmResetModal';
+import { ConfirmResetHoldModal } from './components/ConfirmResetHoldModal';
 
 const EMPTY_FILTERS: FilterState = { query: '', job: '', status: '', tag: '' };
 const FALLBACK_GRID_COLS = 4;
@@ -110,6 +111,7 @@ export default function App() {
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [resetHoldOpen, setResetHoldOpen] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -520,6 +522,7 @@ export default function App() {
     setResetBusy(true);
     try {
       setResetOpen(false);
+      setResetHoldOpen(false);
       await workspace.reset();
       showToast('success', 'Workspace baru dibuat');
     } catch (err) {
@@ -530,7 +533,7 @@ export default function App() {
   }, [resetBusy, showToast, workspace]);
 
   // ---------------------------------------------------------------- keyboard shortcuts
-  const modalOpen = modal !== null || detailId !== null || deleteTarget !== null || pendingImport !== null || jobsOpen || resetOpen;
+  const modalOpen = modal !== null || detailId !== null || deleteTarget !== null || pendingImport !== null || jobsOpen || resetOpen || resetHoldOpen;
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
@@ -658,7 +661,7 @@ export default function App() {
         onImportJson={handleImportJson}
         onOpenActivity={() => setDrawer('activity')}
         onOpenAbout={() => setDrawer('about')}
-        onResetWorkspace={() => { setSortOpen(false); setResetOpen(true); }}
+        onResetWorkspace={() => { setSortOpen(false); setResetHoldOpen(false); setResetOpen(true); }}
       />
 
       <PageHeader
@@ -811,8 +814,19 @@ export default function App() {
       {resetOpen && (
         <ConfirmResetModal
           workspaceId={workspaceId}
+          onCancel={() => setResetOpen(false)}
+          onContinue={() => {
+            setResetOpen(false);
+            setResetHoldOpen(true);
+          }}
+        />
+      )}
+
+      {resetHoldOpen && (
+        <ConfirmResetHoldModal
+          workspaceId={workspaceId}
           busy={resetBusy}
-          onCancel={() => { if (!resetBusy) setResetOpen(false); }}
+          onCancel={() => { if (!resetBusy) setResetHoldOpen(false); }}
           onConfirm={() => void handleConfirmReset()}
         />
       )}

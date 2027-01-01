@@ -4532,6 +4532,55 @@ button:disabled {
   color: var(--white);
 }
 
+.confirm-step {
+  margin: -6px 0 6px;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 13px;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.reset-hold-modal .confirm-icon {
+  margin-bottom: 10px;
+}
+
+.confirm-hold-note {
+  margin-top: 8px;
+  align-items: flex-start;
+}
+
+.confirm-hold-btn {
+  height: 36px;
+  min-width: 218px;
+  padding: 0 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 77, 94, 0.32);
+  background: rgba(255, 77, 94, 0.12);
+  color: #ff8a94;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+.confirm-hold-btn:hover:not(:disabled) {
+  background: rgba(255, 77, 94, 0.18);
+  border-color: rgba(255, 77, 94, 0.45);
+}
+
+.confirm-hold-btn[data-complete] {
+  background: var(--red);
+  border-color: var(--red);
+  color: #ffffff;
+}
+
+.reset-hold-actions {
+  margin-top: 20px;
+}
+
 .confirm-text {
   margin: 8px 0 0;
   font-family: var(--font-body);
