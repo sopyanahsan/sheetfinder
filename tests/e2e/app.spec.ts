@@ -128,7 +128,22 @@ test.describe('SheetFinder', () => {
     await expect(calendarCard.locator('.rdp-months_dropdown')).toHaveCount(1);
     await expect(calendarCard.locator('.rdp-years_dropdown')).toHaveCount(1);
     await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toHaveCount(0);
-    // Navigate month/year: the Hari ini button appears and restores today.
+
+    // Picking another day keeps the calendar open (it does not close on date click); the
+    // Hari ini shortcut then returns to today and closes the popover.
+    const todayLabel = (await calendarCard.locator('.calendar-full-date').textContent()) ?? '';
+    const day15 = calendarCard.locator('button[data-day]').filter({ hasText: /^15$/ });
+    await day15.click();
+    await expect(calendarCard.locator('.calendar-widget')).toBeVisible();
+    await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toBeVisible();
+    await expect(calendarCard.locator('.calendar-full-date')).not.toHaveText(todayLabel);
+    await calendarCard.getByRole('button', { name: 'Hari ini' }).click();
+    await expect(calendarCard.locator('.calendar-widget')).toHaveCount(0);
+    await expect(calendarCard.locator('.calendar-full-date')).toHaveText(todayLabel);
+
+    // Reopen: navigate month/year, Hari ini appears and restores today (closing the calendar).
+    await dateTrigger.click();
+    await expect(calendarCard.locator('.calendar-widget')).toBeVisible();
     const yearSelect = calendarCard.locator('.rdp-years_dropdown');
     const currentYear = await yearSelect.inputValue();
     await yearSelect.selectOption(currentYear === '2027' ? '2028' : '2027');
@@ -138,8 +153,9 @@ test.describe('SheetFinder', () => {
     await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toBeVisible();
     await calendarCard.getByRole('button', { name: 'Hari ini' }).click();
     await expect(calendarCard.getByRole('button', { name: 'Hari ini' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
     await expect(calendarCard.locator('.calendar-widget')).toHaveCount(0);
+    await expect(calendarCard.locator('.calendar-full-date')).toHaveText(todayLabel);
+    await page.keyboard.press('Escape');
 
     // Link cards show the auto-detected service logo instead of the generic "LNK" badge.
     await expect(page.locator('.card', { hasText: 'Anggaran Operasional 2027' }).locator('.link-badge')).toHaveAttribute('data-link-kind', 'gs');
@@ -163,6 +179,90 @@ test.describe('SheetFinder', () => {
     await expect(selected.locator('.path-text')).toHaveText('…\\Penjualan\\rekap-penjualan-q4.xlsx');
     await expect(selected.locator('.pips-count')).toHaveText('5/5');
     await expect(selected.locator('.card-stat')).toHaveText('2 jam lalu · 7×');
+  });
+
+  test('papan statistik: satu card terpusat dengan divider vertikal, sel heatmap rapat, dan stacking mobile', async ({ page }) => {
+    await gotoSeeded(page);
+    await waitForReady(page);
+
+    const desk = await page.evaluate(() => {
+      const board = document.querySelector('.summary-row') as HTMLElement;
+      const r = board.getBoundingClientRect();
+      const kids = [...board.children] as HTMLElement[];
+      const cs = kids.map((k) => getComputedStyle(k));
+      const panel = document.querySelector('.activity-card')!.getBoundingClientRect();
+      const grid = document.querySelector('.activity-card .grid')!.getBoundingClientRect();
+      const fill = document.querySelector('.activity-card [data-heat-cell] > span')!.getBoundingClientRect();
+      return {
+        width: r.width,
+        left: r.left,
+        right: window.innerWidth - r.right,
+        boardBorder: getComputedStyle(board).borderTopWidth,
+        boardBg: getComputedStyle(board).backgroundColor,
+        kidBgs: cs.map((c) => c.backgroundColor),
+        kidBordersLeft: cs.map((c) => c.borderLeftWidth),
+        kidBordersRight: cs.map((c) => c.borderRightWidth),
+        kidBordersTop: cs.map((c) => c.borderTopWidth),
+        kidHeights: kids.map((k) => Math.round(k.getBoundingClientRect().height)),
+        dividerColor: cs[1].borderLeftColor,
+        tileBgs: [...document.querySelectorAll('.kpi-tile')].map((t) => getComputedStyle(t).backgroundColor),
+        tileBorders: [...document.querySelectorAll('.kpi-tile')].map((t) => getComputedStyle(t).borderTopWidth),
+        fillW: fill.width,
+        fillH: fill.height,
+        gridFits: grid.left >= panel.left - 0.5 && grid.right <= panel.right + 0.5 && grid.top >= panel.top - 0.5 && grid.bottom <= panel.bottom + 0.5,
+        weeks: Number(document.querySelector('.activity-card')!.getAttribute('data-weeks')),
+      };
+    });
+    // One centered card, slightly narrower than the app content (max 1140px).
+    expect(desk.width).toBeLessThanOrEqual(1140.5);
+    expect(desk.width).toBeGreaterThan(900);
+    expect(Math.abs(desk.left - desk.right)).toBeLessThanOrEqual(2);
+    expect(desk.boardBorder).toBe('1px');
+    expect(desk.boardBg).not.toBe('rgba(0, 0, 0, 0)');
+    // The 3 widgets are transparent inside the single card with vertical white/10 dividers.
+    expect(desk.kidBgs.every((c) => c === 'rgba(0, 0, 0, 0)')).toBe(true);
+    expect(desk.kidBordersLeft).toEqual(['0px', '1px', '1px']);
+    expect(desk.kidBordersRight).toEqual(['0px', '0px', '0px']);
+    expect(desk.kidBordersTop).toEqual(['0px', '0px', '0px']);
+    expect(desk.dividerColor).toBe('rgba(255, 255, 255, 0.1)');
+    // Equal height columns.
+    expect(Math.max(...desk.kidHeights) - Math.min(...desk.kidHeights)).toBeLessThanOrEqual(1.5);
+    // Left stats: no per-row card, only thin horizontal separators between rows.
+    expect(desk.tileBgs.every((c) => c === 'rgba(0, 0, 0, 0)')).toBe(true);
+    expect(desk.tileBorders).toEqual(['0px', '1px', '1px']);
+    // Heatmap cells are smaller (14px + 3px gaps) and the grid fits the middle panel without scroll.
+    expect(desk.fillW).toBeGreaterThan(12.5);
+    expect(desk.fillW).toBeLessThanOrEqual(14.5);
+    expect(desk.fillH).toBeLessThanOrEqual(14.5);
+    expect(desk.weeks).toBeLessThanOrEqual(26);
+    expect(desk.gridFits).toBe(true);
+
+    // Mobile: the 3 sections stack vertically with horizontal dividers, no horizontal overflow.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(450);
+    const mob = await page.evaluate(() => {
+      const board = document.querySelector('.summary-row') as HTMLElement;
+      const kids = [...board.children] as HTMLElement[];
+      const rects = kids.map((k) => k.getBoundingClientRect());
+      const cs = kids.map((k) => getComputedStyle(k));
+      const grid = document.querySelector('.activity-card .grid')!.getBoundingClientRect();
+      const panel = document.querySelector('.activity-card')!.getBoundingClientRect();
+      return {
+        stacked: rects[1].top >= rects[0].bottom - 1 && rects[2].top >= rects[1].bottom - 1,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        bordersLeft: cs.map((c) => c.borderLeftWidth),
+        bordersTop: cs.map((c) => c.borderTopWidth),
+        gridFits: grid.left >= panel.left - 0.5 && grid.right <= panel.right + 0.5,
+        boardW: board.getBoundingClientRect().width,
+        innerW: window.innerWidth,
+      };
+    });
+    expect(mob.stacked).toBe(true);
+    expect(mob.overflowX).toBe(false);
+    expect(mob.bordersLeft).toEqual(['0px', '0px', '0px']);
+    expect(mob.bordersTop).toEqual(['0px', '1px', '1px']);
+    expect(mob.gridFits).toBe(true);
+    expect(mob.boardW).toBeLessThanOrEqual(mob.innerW);
   });
 
   test('navigasi empat view: Semua, Link, Cloud, Sering Dibuka dengan label KPI masing-masing', async ({ page }) => {

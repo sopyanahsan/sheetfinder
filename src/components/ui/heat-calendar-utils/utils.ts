@@ -4,9 +4,9 @@ export const STEPS = [0, 24, 46, 70, 94] as const;
 export const EMPTY = "color-mix(in srgb, var(--foreground) 6%, transparent)";
 
 /** Cell size and gap; every position in the grid and the tooltip derive from these. */
-export const CELL = 16;
+export const CELL = 14;
 
-export const GAP = 4;
+export const GAP = 3;
 
 export const PITCH = CELL + GAP;
 

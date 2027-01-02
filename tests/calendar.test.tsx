@@ -101,19 +101,20 @@ describe('CalendarClockCard — Kalender dan jam widget', () => {
     expect(time).toHaveTextContent('23:14:23');
   });
 
-  it('selects a day, closes the popover, and shows Hari ini after navigating away', () => {
+  it('keeps the popover open when picking another day, and closes it when returning to today', () => {
     const { container } = render(<CalendarClockCard now={at(2026, 11, 31, 10, 0, 0).getTime()} />);
     const card = screen.getByRole('region', { name: 'Kalender dan jam' });
 
     fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
     fireEvent.click(within(card).getByRole('button', { name: /15/ }));
-    expect(screen.queryByRole('dialog', { name: 'Pilih tanggal' })).toBeNull();
+    // Picking a non-today day updates the trigger but leaves the calendar open.
+    expect(screen.getByRole('dialog', { name: 'Pilih tanggal' })).toBeInTheDocument();
+    expect(container.querySelector('.calendar-widget')).not.toBeNull();
     expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Selasa');
     expect(container.querySelector('.calendar-full-date')).toHaveTextContent('15 Desember 2026');
-
-    // Reopen: a different day is selected so Hari ini appears; navigate month/year too.
-    fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
     expect(within(card).getByRole('button', { name: 'Hari ini' })).toBeInTheDocument();
+
+    // Still open: navigate month/year too.
     const monthSelect = container.querySelector('.rdp-months_dropdown') as HTMLSelectElement;
     fireEvent.change(monthSelect, { target: { value: '0' } });
     const yearSelect = container.querySelector('.rdp-years_dropdown') as HTMLSelectElement;
@@ -121,13 +122,35 @@ describe('CalendarClockCard — Kalender dan jam widget', () => {
     expect(within(card).getByRole('grid', { name: 'Januari 2027' })).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Hari ini' })).toBeInTheDocument();
 
-    // Hari ini returns the month/view and selection to today.
+    // Hari ini returns the month/view and selection to today AND closes the popover.
     fireEvent.click(within(card).getByRole('button', { name: 'Hari ini' }));
-    expect(within(card).getByRole('grid', { name: 'Desember 2026' })).toBeInTheDocument();
-    expect(container.querySelector('[data-selected-single="true"]')).toHaveTextContent('31');
+    expect(screen.queryByRole('dialog', { name: 'Pilih tanggal' })).toBeNull();
+    expect(container.querySelector('.calendar-widget')).toBeNull();
     expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Kamis');
     expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
+
+    // Reopening shows today selected again and no Hari ini shortcut.
+    fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
+    expect(within(card).getByRole('grid', { name: 'Desember 2026' })).toBeInTheDocument();
+    expect(container.querySelector('[data-selected-single="true"]')).toHaveTextContent('31');
     expect(within(card).queryByRole('button', { name: 'Hari ini' })).toBeNull();
+  });
+
+  it('closes the calendar when the today cell itself is clicked after picking another day', () => {
+    const { container } = render(<CalendarClockCard now={at(2026, 11, 31, 10, 0, 0).getTime()} />);
+    const card = screen.getByRole('region', { name: 'Kalender dan jam' });
+    fireEvent.click(within(card).getByRole('button', { name: /Buka kalender/ }));
+    fireEvent.click(within(card).getByRole('button', { name: /15/ }));
+    expect(container.querySelector('.calendar-widget')).not.toBeNull();
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('15 Desember 2026');
+
+    const todayCellButton = container.querySelector('[data-today="true"] button') as HTMLButtonElement;
+    expect(todayCellButton).toBeTruthy();
+    fireEvent.click(todayCellButton);
+    expect(screen.queryByRole('dialog', { name: 'Pilih tanggal' })).toBeNull();
+    expect(container.querySelector('.calendar-widget')).toBeNull();
+    expect(container.querySelector('.calendar-weekday')).toHaveTextContent('Kamis');
+    expect(container.querySelector('.calendar-full-date')).toHaveTextContent('31 Desember 2026');
   });
 
   it('updates month, weekday, date and today marker when the timestamp crosses midnight', () => {

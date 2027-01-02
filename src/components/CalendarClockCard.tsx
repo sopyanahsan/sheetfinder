@@ -67,6 +67,8 @@ export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
     const current = startOfDay(new Date(now ?? tick));
     setSelected(current);
     setMonth(current);
+    // Returning to today closes the popover again.
+    setOpen(false);
   };
 
   return (
@@ -120,7 +122,9 @@ export function CalendarClockCard({ now }: CalendarClockCardProps = {}) {
                 const picked = startOfDay(day);
                 setSelected(picked);
                 setMonth(picked);
-                setOpen(false);
+                // Picking another day keeps the calendar open; it only closes when the picked
+                // day is today again (or via the "Hari ini" shortcut / toggle / outside click).
+                if (sameDay(picked, startOfDay(new Date(now ?? tick)))) setOpen(false);
               }}
               month={month}
               onMonthChange={setMonth}

@@ -12,8 +12,8 @@ export const HEAT_DEFAULT_WEEKS = 16;
 export const HEAT_MIN_WEEKS = 8;
 export const HEAT_MAX_WEEKS = 26;
 /** Cell size and gap of the HeatCalendar grid, in px (used to pick a responsive week count). */
-export const HEAT_CELL = 16;
-export const HEAT_GAP = 4;
+export const HEAT_CELL = 14;
+export const HEAT_GAP = 3;
 export const HEAT_PITCH = HEAT_CELL + HEAT_GAP;
 
 export interface HeatCalendarModel {
