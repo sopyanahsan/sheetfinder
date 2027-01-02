@@ -6,6 +6,7 @@ import type { LayoutMode, Priority, SpreadsheetItem, TabId, ViewId } from '../li
 import { GridCard } from './GridCard';
 import { ListRow } from './ListRow';
 import { EmptyState, PanelSkeleton } from './EmptyState';
+import { LiquidAscii } from '@/components/ui/liquid-ascii';
 
 const priorityVariant = (priority: Priority) =>
   priority === 'urgent' ? 'destructive' : priority === 'biasa' ? 'secondary' : 'outline';
@@ -215,6 +216,10 @@ export function ListPanel(props: ListPanelProps) {
         </div>
       )}
       {!showSkeleton && !showEmpty && layout === 'list' && <div className="panel-list-fade" aria-hidden="true" />}
+      {/* Liquid ASCII water strip: full container width, height = 5% of the file panel. */}
+      <div className="file-liquid" aria-hidden="true">
+        <LiquidAscii cellSize={7} speed={1.1} gravity={-25} fillHeight={0.7} autoWave theme="light" />
+      </div>
     </section>
   );
 }

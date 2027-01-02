@@ -194,6 +194,9 @@ test.describe('SheetFinder', () => {
       const panel = document.querySelector('.activity-card')!.getBoundingClientRect();
       const grid = document.querySelector('.activity-card .grid')!.getBoundingClientRect();
       const fill = document.querySelector('.activity-card [data-heat-cell] > span')!.getBoundingClientRect();
+      const panelBox = document.querySelector('.panel')!.getBoundingClientRect();
+      const liquidWrap = document.querySelector('.panel .file-liquid')!.getBoundingClientRect();
+      const liquidCanvas = document.querySelector('.panel .file-liquid canvas') as HTMLCanvasElement;
       return {
         width: r.width,
         height: r.height,
@@ -201,6 +204,16 @@ test.describe('SheetFinder', () => {
         right: window.innerWidth - r.right,
         filterWidth: filter.width,
         filterLeft: filter.left,
+        liquid: {
+          w: liquidWrap.width,
+          h: liquidWrap.height,
+          panelW: panelBox.width,
+          panelH: panelBox.height,
+          ratio: (liquidWrap.height / panelBox.height) * 100,
+          atBottom: Math.abs(panelBox.bottom - liquidWrap.bottom) < 1.5,
+          canvas: Boolean(liquidCanvas),
+          canvasLabel: liquidCanvas?.getAttribute('aria-label'),
+        },
         boardBorder: getComputedStyle(board).borderTopWidth,
         boardBg: getComputedStyle(board).backgroundColor,
         kidBgs: cs.map((c) => c.backgroundColor),
@@ -243,6 +256,12 @@ test.describe('SheetFinder', () => {
     expect(desk.fillH).toBeLessThanOrEqual(11.5);
     expect(desk.weeks).toBeLessThanOrEqual(48);
     expect(desk.gridFits).toBe(true);
+    // Liquid ASCII background strip in the file panel: full container width, height = 5% of panel.
+    expect(desk.liquid.canvas).toBe(true);
+    expect(desk.liquid.canvasLabel).toBe('Liquid ASCII fluid simulation');
+    expect(Math.abs(desk.liquid.w - desk.liquid.panelW)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(desk.liquid.ratio - 5)).toBeLessThanOrEqual(0.4);
+    expect(desk.liquid.atBottom).toBe(true);
 
     // Mobile: the 3 sections stack vertically with horizontal dividers, no horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });

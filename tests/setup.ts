@@ -47,3 +47,12 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
 if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => undefined;
 }
+
+// jsdom has no canvas backend and logs "Not implemented" on every getContext call. Decorative
+// canvases (dot field, liquid ASCII) treat a null context as "skip drawing", so return null
+// quietly instead of flooding the test output.
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = function getContext() {
+    return null;
+  } as unknown as HTMLCanvasElement['getContext'];
+}
