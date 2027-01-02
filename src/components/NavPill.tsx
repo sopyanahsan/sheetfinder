@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NAV_VIEWS } from '../lib/constants';
 import type { ViewId } from '../lib/types';
+import { EyeTracker } from './EyeTracker';
 
 export interface NavPillProps {
   active: ViewId;
@@ -49,21 +50,24 @@ export function NavPill({ active, onChange }: NavPillProps) {
         aria-hidden="true"
         style={indicator ? { transform: `translateX(${indicator.left}px)`, width: indicator.width } : { opacity: 0 }}
       />
-      {NAV_VIEWS.map((v) => {
+      {NAV_VIEWS.map((v, index) => {
         const isActive = v.id === active;
         return (
-          <button
-            key={v.id}
-            ref={(el) => { tabRefs.current[v.id] = el; }}
-            type="button"
-            className={`nav-tab${isActive ? ' is-active' : ''}`}
-            style={{ width: v.width }}
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => onChange(v.id)}
-          >
-            {isActive && <span className="nav-dot" aria-hidden="true" />}
-            <span>{v.label}</span>
-          </button>
+          <Fragment key={v.id}>
+            {/* Centerpiece of the nav pill: between Link and Cloud. */}
+            {index === 2 && <EyeTracker size={24} within=".nav-pill" />}
+            <button
+              ref={(el) => { tabRefs.current[v.id] = el; }}
+              type="button"
+              className={`nav-tab${isActive ? ' is-active' : ''}`}
+              style={{ width: v.width }}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => onChange(v.id)}
+            >
+              {isActive && <span className="nav-dot" aria-hidden="true" />}
+              <span>{v.label}</span>
+            </button>
+          </Fragment>
         );
       })}
     </nav>

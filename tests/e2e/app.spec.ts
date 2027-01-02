@@ -281,6 +281,16 @@ test.describe('SheetFinder', () => {
 
     const nav = page.getByRole('navigation', { name: 'Tampilan utama' });
     await expect(nav.getByRole('button')).toHaveText(['Semua', 'Link', 'Cloud', 'Sering Dibuka']);
+    // Eye tracker sits in the middle of the pill between Link and Cloud (no extra button).
+    const eye = nav.locator('.eyt');
+    await expect(eye).toBeVisible();
+    const linkBox = await nav.getByRole('button', { name: 'Link' }).boundingBox();
+    const cloudBox = await nav.getByRole('button', { name: 'Cloud' }).boundingBox();
+    const eyeBox = await eye.boundingBox();
+    expect(linkBox && cloudBox && eyeBox).toBeTruthy();
+    expect(eyeBox!.x).toBeGreaterThanOrEqual(linkBox!.x + linkBox!.width - 1);
+    expect(eyeBox!.x + eyeBox!.width).toBeLessThanOrEqual(cloudBox!.x + 1);
+    expect(Math.round(eyeBox!.width)).toBe(24);
     await expect(nav.getByRole('button', { name: 'Lokal' })).toHaveCount(0);
     await expect(nav.getByRole('button', { name: 'Perlu Dicek' })).toHaveCount(0);
 
