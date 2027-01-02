@@ -6,7 +6,7 @@ import type { LayoutMode, Priority, SpreadsheetItem, TabId, ViewId } from '../li
 import { GridCard } from './GridCard';
 import { ListRow } from './ListRow';
 import { EmptyState, PanelSkeleton } from './EmptyState';
-import { LiquidAscii } from '@/components/ui/liquid-ascii';
+import { GlyphEmber } from '@/components/ui/glyph-ember';
 
 const priorityVariant = (priority: Priority) =>
   priority === 'urgent' ? 'destructive' : priority === 'biasa' ? 'secondary' : 'outline';
@@ -57,10 +57,11 @@ export function ListPanel(props: ListPanelProps) {
 
   return (
     <section className="panel" aria-label={`Daftar ${title}`} aria-busy={showSkeleton}>
-      {/* Backmost background layer: Liquid ASCII water strip (full width, 25% of the panel
-          height), behind the cards/header/fade and non-interactive so it never blocks them. */}
-      <div className="file-liquid" aria-hidden="true">
-        <LiquidAscii cellSize={7} speed={1.1} gravity={-25} fillHeight={0.7} autoWave theme="light" />
+      {/* Backmost background layer: Glyph Ember ASCII fire filling the whole file panel
+          (height = 100% of the container), behind the cards/header/fade and non-interactive
+          so it never blocks them. */}
+      <div className="file-ember" aria-hidden="true">
+        <GlyphEmber backgroundColor={"#ffffff"} />
       </div>
 
       {/* Top row: title + count on the left, priority badge filters centered, tools on the right */}

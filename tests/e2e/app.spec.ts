@@ -195,8 +195,8 @@ test.describe('SheetFinder', () => {
       const grid = document.querySelector('.activity-card .grid')!.getBoundingClientRect();
       const fill = document.querySelector('.activity-card [data-heat-cell] > span')!.getBoundingClientRect();
       const panelBox = document.querySelector('.panel')!.getBoundingClientRect();
-      const liquidWrap = document.querySelector('.panel .file-liquid')!.getBoundingClientRect();
-      const liquidCanvas = document.querySelector('.panel .file-liquid canvas') as HTMLCanvasElement;
+      const emberWrap = document.querySelector('.panel .file-ember')!.getBoundingClientRect();
+      const emberCanvas = document.querySelector('.panel .file-ember canvas') as HTMLCanvasElement;
       return {
         width: r.width,
         height: r.height,
@@ -204,19 +204,25 @@ test.describe('SheetFinder', () => {
         right: window.innerWidth - r.right,
         filterWidth: filter.width,
         filterLeft: filter.left,
-        liquid: {
-          w: liquidWrap.width,
-          h: liquidWrap.height,
+        ember: {
+          w: emberWrap.width,
+          h: emberWrap.height,
           panelW: panelBox.width,
           panelH: panelBox.height,
-          ratio: (liquidWrap.height / panelBox.height) * 100,
-          atBottom: Math.abs(panelBox.bottom - liquidWrap.bottom) < 1.5,
-          canvas: Boolean(liquidCanvas),
-          canvasLabel: liquidCanvas?.getAttribute('aria-label'),
-          zIndex: getComputedStyle(document.querySelector('.panel .file-liquid')!).zIndex,
+          ratioW: (emberWrap.width / panelBox.width) * 100,
+          ratioH: (emberWrap.height / panelBox.height) * 100,
+          coversContainer: Math.abs(emberWrap.top - panelBox.top) < 1.5 &&
+            Math.abs(emberWrap.bottom - panelBox.bottom) < 1.5 &&
+            Math.abs(emberWrap.left - panelBox.left) < 1.5 &&
+            Math.abs(emberWrap.right - panelBox.right) < 1.5,
+          canvas: Boolean(emberCanvas),
+          canvasAriaHidden: emberCanvas?.getAttribute('aria-hidden'),
+          canvasW: emberCanvas?.width ?? 0,
+          canvasH: emberCanvas?.height ?? 0,
+          zIndex: getComputedStyle(document.querySelector('.panel .file-ember')!).zIndex,
           bodyZIndex: getComputedStyle(document.querySelector('.panel .panel-body')!).zIndex,
           topZIndex: getComputedStyle(document.querySelector('.panel .panel-top')!).zIndex,
-          firstChild: document.querySelector('.panel')!.firstElementChild?.classList.contains('file-liquid'),
+          firstChild: document.querySelector('.panel')!.firstElementChild?.classList.contains('file-ember'),
         },
         boardBorder: getComputedStyle(board).borderTopWidth,
         boardBg: getComputedStyle(board).backgroundColor,
@@ -260,16 +266,18 @@ test.describe('SheetFinder', () => {
     expect(desk.fillH).toBeLessThanOrEqual(11.5);
     expect(desk.weeks).toBeLessThanOrEqual(48);
     expect(desk.gridFits).toBe(true);
-    // Liquid ASCII background strip: full container width, height = 25% of the panel, and it is
-    // the backmost layer (below panel-body/cards and the header) so it never covers a card.
-    expect(desk.liquid.canvas).toBe(true);
-    expect(desk.liquid.canvasLabel).toBe('Liquid ASCII fluid simulation');
-    expect(Math.abs(desk.liquid.w - desk.liquid.panelW)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(desk.liquid.ratio - 25)).toBeLessThanOrEqual(0.7);
-    expect(desk.liquid.atBottom).toBe(true);
-    expect(desk.liquid.firstChild).toBe(true);
-    expect(Number(desk.liquid.zIndex)).toBeLessThan(Number(desk.liquid.bodyZIndex));
-    expect(Number(desk.liquid.bodyZIndex)).toBeLessThan(Number(desk.liquid.topZIndex));
+    // Glyph Ember background: fills the whole file container (width 100%, height 100%) and is the
+    // backmost layer (below panel-body/cards and the header) so it never covers a card.
+    expect(desk.ember.canvas).toBe(true);
+    expect(desk.ember.canvasAriaHidden).toBe('true');
+    expect(desk.ember.canvasW).toBeGreaterThan(0);
+    expect(desk.ember.canvasH).toBeGreaterThan(0);
+    expect(Math.abs(desk.ember.ratioW - 100)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(desk.ember.ratioH - 100)).toBeLessThanOrEqual(0.5);
+    expect(desk.ember.coversContainer).toBe(true);
+    expect(desk.ember.firstChild).toBe(true);
+    expect(Number(desk.ember.zIndex)).toBeLessThan(Number(desk.ember.bodyZIndex));
+    expect(Number(desk.ember.bodyZIndex)).toBeLessThan(Number(desk.ember.topZIndex));
 
     // Mobile: the 3 sections stack vertically with horizontal dividers, no horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });

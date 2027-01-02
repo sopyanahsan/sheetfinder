@@ -2674,25 +2674,44 @@ button:disabled {
   pointer-events: none;
 }
 
-/* Liquid ASCII background strip inside the light file panel: full container width, height is
-   25% of the file panel's height. It is the BACKMOST layer (z-index 0, first child of .panel):
-   panel-top (3), panel-body + cards (1) and panel-list-fade (2) all paint above it, so the
-   sloshing ink glyphs never cover a spreadsheet card or control. */
-.file-liquid {
+/* Glyph Ember background inside the light file panel: fills the ENTIRE file container (width
+   100%, height 100%), as the BACKMOST layer (z-index 0, first child of .panel) so panel-top (3),
+   panel-body + cards (1) and panel-list-fade (2) paint above it — the ASCII fire never covers a
+   spreadsheet card or control. */
+.file-ember {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 25%;
+  inset: 0;
   z-index: 0;
   overflow: hidden;
-  border-radius: 0 0 30px 30px;
   pointer-events: none;
 }
 
-.file-liquid canvas {
+/* Glyph Ember root/canvas (React Bits Pro API, project copy). The canvas fills its parent and
+   the root keeps the documented 240px minimum height unless a host container sizes it. */
+.glyph-ember {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  overflow: hidden;
+}
+
+.glyph-ember-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
+  height: 100%;
+}
+
+.glyph-ember-content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+
+.file-ember .glyph-ember {
+  min-height: 0;
   height: 100%;
 }
 
