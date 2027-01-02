@@ -250,7 +250,8 @@ button:disabled {
   justify-self: center;
   width: auto;
   max-width: 100%;
-  height: 40px;
+  height: auto;
+  min-height: 40px;
   padding: 4px;
   display: flex;
   align-items: center;
@@ -262,7 +263,8 @@ button:disabled {
 .nav-indicator {
   position: absolute;
   left: 0;
-  top: 4px;
+  top: 50%;
+  margin-top: -16px;
   height: 32px;
   border-radius: 16px;
   background: var(--lime);
@@ -316,14 +318,14 @@ button:disabled {
    ball the Size knob allows, so the wall never rescales it.
 
    Bencho design tokens mapped onto SheetFinder's own tokens (no
-   new globals): --fill-slab → --lime (accent surface), --fill-on
-   → --ink (eyes), --bg → --background (ground); --card, --font-ui
-   and --ink already exist globally in this project. The ones with
-   no project equivalent are defined locally on the component root
-   so nothing leaks out. */
+   new globals): --fill-slab → --ink (hitam, badan bola), --fill-on
+   → --lime (mata hijau), --bg → --background (ground); --card,
+   --font-ui and --ink already exist globally in this project. The
+   ones with no project equivalent are defined locally on the
+   component root so nothing leaks out. */
 .eyt {
-  --fill-slab: var(--lime);
-  --fill-on: var(--ink);
+  --fill-slab: var(--ink);
+  --fill-on: var(--lime);
   --bg: var(--background);
   width: 200px;
   height: 200px;
@@ -409,10 +411,10 @@ button:disabled {
 @keyframes pet-caret {
   50% { opacity: 0; }}
 
-/* Nav bar placement: the eye sits in the middle of the white nav pill (between Link and
-   Cloud), with its own smaller size (24px) while the pill stays one unified container — no
-   extra card or background. It rides above the lime indicator, which keeps its liquid
-   spring slide underneath. */
+/* Nav bar placement: the eye is enlarged (48px) so it is taller than the pill's tab row
+   (32px) while the white nav pill still encloses it — the pill grows around the ball and
+   stays one unified container with no extra card or background. It rides above the lime
+   indicator, which keeps its liquid spring slide underneath. */
 .nav-pill .eyt {
   position: relative;
   z-index: 2;
@@ -427,6 +429,15 @@ button:disabled {
   min-height: 28px;
   padding: 0 11px;
   font-size: 11px;
+}
+
+/* Small screens: compact tab padding so the larger 48px eye still fits the pill without
+   horizontal scrolling; the pill stays one enclosing container. */
+@media (max-width: 560px) {
+  .nav-pill .nav-tab {
+    width: auto !important;
+    padding: 0 8px;
+  }
 }
 
 .top-utils {

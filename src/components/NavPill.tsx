@@ -54,8 +54,9 @@ export function NavPill({ active, onChange }: NavPillProps) {
         const isActive = v.id === active;
         return (
           <Fragment key={v.id}>
-            {/* Centerpiece of the nav pill: between Link and Cloud. */}
-            {index === 2 && <EyeTracker size={24} within=".nav-pill" />}
+            {/* Centerpiece of the nav pill: between Link and Cloud, larger than the pill's tab
+                row but still enclosed by the pill; the eyes follow the pointer across the page. */}
+            {index === 2 && <EyeTracker size={48} within="body" />}
             <button
               ref={(el) => { tabRefs.current[v.id] = el; }}
               type="button"

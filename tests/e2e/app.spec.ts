@@ -290,7 +290,13 @@ test.describe('SheetFinder', () => {
     expect(linkBox && cloudBox && eyeBox).toBeTruthy();
     expect(eyeBox!.x).toBeGreaterThanOrEqual(linkBox!.x + linkBox!.width - 1);
     expect(eyeBox!.x + eyeBox!.width).toBeLessThanOrEqual(cloudBox!.x + 1);
-    expect(Math.round(eyeBox!.width)).toBe(24);
+    expect(Math.round(eyeBox!.width)).toBe(48);
+    // The enlarged eye is taller than the tab row (32px) and the pill still encloses it.
+    const navBox = await nav.boundingBox();
+    expect(eyeBox!.height).toBe(48);
+    expect(navBox!.height).toBeGreaterThanOrEqual(eyeBox!.height);
+    expect(eyeBox!.y).toBeGreaterThanOrEqual(navBox!.y - 0.5);
+    expect(eyeBox!.y + eyeBox!.height).toBeLessThanOrEqual(navBox!.y + navBox!.height + 0.5);
     await expect(nav.getByRole('button', { name: 'Lokal' })).toHaveCount(0);
     await expect(nav.getByRole('button', { name: 'Perlu Dicek' })).toHaveCount(0);
 
