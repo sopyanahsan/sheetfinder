@@ -181,13 +181,14 @@ test.describe('SheetFinder', () => {
     await expect(selected.locator('.card-stat')).toHaveText('2 jam lalu · 7×');
   });
 
-  test('papan statistik: satu card terpusat dengan divider vertikal, sel heatmap rapat, dan stacking mobile', async ({ page }) => {
+  test('papan statistik: satu card lebar penuh dengan divider vertikal, tinggi ringkas, sel heatmap rapat, dan stacking mobile', async ({ page }) => {
     await gotoSeeded(page);
     await waitForReady(page);
 
     const desk = await page.evaluate(() => {
       const board = document.querySelector('.summary-row') as HTMLElement;
       const r = board.getBoundingClientRect();
+      const filter = document.querySelector('.filter-bar')!.getBoundingClientRect();
       const kids = [...board.children] as HTMLElement[];
       const cs = kids.map((k) => getComputedStyle(k));
       const panel = document.querySelector('.activity-card')!.getBoundingClientRect();
@@ -195,8 +196,11 @@ test.describe('SheetFinder', () => {
       const fill = document.querySelector('.activity-card [data-heat-cell] > span')!.getBoundingClientRect();
       return {
         width: r.width,
+        height: r.height,
         left: r.left,
         right: window.innerWidth - r.right,
+        filterWidth: filter.width,
+        filterLeft: filter.left,
         boardBorder: getComputedStyle(board).borderTopWidth,
         boardBg: getComputedStyle(board).backgroundColor,
         kidBgs: cs.map((c) => c.backgroundColor),
@@ -213,10 +217,13 @@ test.describe('SheetFinder', () => {
         weeks: Number(document.querySelector('.activity-card')!.getAttribute('data-weeks')),
       };
     });
-    // One centered card, slightly narrower than the app content (max 1140px).
-    expect(desk.width).toBeLessThanOrEqual(1140.5);
-    expect(desk.width).toBeGreaterThan(900);
-    expect(Math.abs(desk.left - desk.right)).toBeLessThanOrEqual(2);
+    // Full-width card aligned with the filter bar and the list panel below (no max-width box).
+    expect(desk.width).toBeGreaterThan(1140);
+    expect(Math.abs(desk.width - desk.filterWidth)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(desk.left - desk.filterLeft)).toBeLessThanOrEqual(1.5);
+    // Compact height: around 25-35% shorter than the old 200px card.
+    expect(desk.height).toBeLessThanOrEqual(150);
+    expect(desk.height).toBeGreaterThan(110);
     expect(desk.boardBorder).toBe('1px');
     expect(desk.boardBg).not.toBe('rgba(0, 0, 0, 0)');
     // The 3 widgets are transparent inside the single card with vertical white/10 dividers.
@@ -230,11 +237,11 @@ test.describe('SheetFinder', () => {
     // Left stats: no per-row card, only thin horizontal separators between rows.
     expect(desk.tileBgs.every((c) => c === 'rgba(0, 0, 0, 0)')).toBe(true);
     expect(desk.tileBorders).toEqual(['0px', '1px', '1px']);
-    // Heatmap cells are smaller (14px + 3px gaps) and the grid fits the middle panel without scroll.
-    expect(desk.fillW).toBeGreaterThan(12.5);
-    expect(desk.fillW).toBeLessThanOrEqual(14.5);
-    expect(desk.fillH).toBeLessThanOrEqual(14.5);
-    expect(desk.weeks).toBeLessThanOrEqual(26);
+    // Heatmap cells are smaller (11px + 1.5px gaps) and the grid fits the middle panel without scroll.
+    expect(desk.fillW).toBeGreaterThan(10.5);
+    expect(desk.fillW).toBeLessThanOrEqual(11.5);
+    expect(desk.fillH).toBeLessThanOrEqual(11.5);
+    expect(desk.weeks).toBeLessThanOrEqual(48);
     expect(desk.gridFits).toBe(true);
 
     // Mobile: the 3 sections stack vertically with horizontal dividers, no horizontal overflow.
@@ -254,6 +261,7 @@ test.describe('SheetFinder', () => {
         bordersTop: cs.map((c) => c.borderTopWidth),
         gridFits: grid.left >= panel.left - 0.5 && grid.right <= panel.right + 0.5,
         boardW: board.getBoundingClientRect().width,
+        boardH: board.getBoundingClientRect().height,
         innerW: window.innerWidth,
       };
     });
@@ -263,6 +271,8 @@ test.describe('SheetFinder', () => {
     expect(mob.bordersTop).toEqual(['0px', '1px', '1px']);
     expect(mob.gridFits).toBe(true);
     expect(mob.boardW).toBeLessThanOrEqual(mob.innerW);
+    // Mobile card is shorter too (old stacked card was ~460px tall).
+    expect(mob.boardH).toBeLessThanOrEqual(340);
   });
 
   test('navigasi empat view: Semua, Link, Cloud, Sering Dibuka dengan label KPI masing-masing', async ({ page }) => {
@@ -980,7 +990,7 @@ test.describe('SheetFinder', () => {
     // Heat Calendar: weekly grid ending on the last server day, no future cells, no date text in cells.
     const weeks = Number(await heat.getAttribute('data-weeks'));
     expect(weeks).toBeGreaterThanOrEqual(8);
-    expect(weeks).toBeLessThanOrEqual(26);
+    expect(weeks).toBeLessThanOrEqual(48);
     await expect(heat).toHaveAttribute('data-end', after.today);
     await expect(heat).toHaveAttribute('data-total', String(afterToday));
     const end = new Date(`${after.today}T00:00:00.000Z`);

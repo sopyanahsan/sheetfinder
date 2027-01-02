@@ -10,10 +10,10 @@ import type { ActivityDay } from './types';
 /** Default number of week columns (matches the component demo's 16 weeks). */
 export const HEAT_DEFAULT_WEEKS = 16;
 export const HEAT_MIN_WEEKS = 8;
-export const HEAT_MAX_WEEKS = 26;
+export const HEAT_MAX_WEEKS = 48;
 /** Cell size and gap of the HeatCalendar grid, in px (used to pick a responsive week count). */
-export const HEAT_CELL = 14;
-export const HEAT_GAP = 3;
+export const HEAT_CELL = 11;
+export const HEAT_GAP = 1.5;
 export const HEAT_PITCH = HEAT_CELL + HEAT_GAP;
 
 export interface HeatCalendarModel {

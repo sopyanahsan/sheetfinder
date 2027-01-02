@@ -4,13 +4,13 @@ export const STEPS = [0, 24, 46, 70, 94] as const;
 export const EMPTY = "color-mix(in srgb, var(--foreground) 6%, transparent)";
 
 /** Cell size and gap; every position in the grid and the tooltip derive from these. */
-export const CELL = 14;
+export const CELL = 11;
 
-export const GAP = 3;
+export const GAP = 1.5;
 
 export const PITCH = CELL + GAP;
 
-export const MONTH_ROW = 12;
+export const MONTH_ROW = 8;
 
 export const DAYS = Array.from({ length: 7 }, (_, d) => ({ id: `d${d}`, d }));
 

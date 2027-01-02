@@ -221,13 +221,13 @@ describe('heat heat-calendar helpers (src/lib/heatmap.ts)', () => {
     expect(utcDayKey(mondayOfUtc(utcDay('2026-01-19')))).toBe('2026-01-19');
   });
 
-  it('weeksForWidth fills a panel with 14px cells + 3px gaps, clamped to 8..26 weeks', () => {
+  it('weeksForWidth fills a panel with 11px cells + 1.5px gaps, clamped to 8..48 weeks', () => {
     expect(weeksForWidth(0)).toBe(HEAT_DEFAULT_WEEKS);
     expect(weeksForWidth(Number.NaN)).toBe(HEAT_DEFAULT_WEEKS);
     expect(weeksForWidth(100)).toBe(HEAT_MIN_WEEKS);
-    // 338px (mobile panel inner width): floor((338 + 3) / 17) = 20 weeks.
-    expect(weeksForWidth(338)).toBe(20);
-    // 647px (desktop panel inner width) fills 26 weeks (the cap).
+    // 338px panel: floor((338 + 1.5) / 12.5) = 27 weeks.
+    expect(weeksForWidth(338)).toBe(27);
+    // 647px panel fills the 48-week cap (~1 year of activity).
     expect(weeksForWidth(647)).toBe(HEAT_MAX_WEEKS);
   });
 
