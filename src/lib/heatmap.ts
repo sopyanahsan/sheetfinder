@@ -15,6 +15,12 @@ export const HEAT_MAX_WEEKS = 48;
 export const HEAT_CELL = 11;
 export const HEAT_GAP = 1.5;
 export const HEAT_PITCH = HEAT_CELL + HEAT_GAP;
+/**
+ * Number of valid updates in one day that renders the brightest cell (full lime).
+ * 0 updates = darkest empty cell; fewer than 25 updates scale progressively dimmer
+ * (intensity = count / 25); 25 or more saturate at full brightness.
+ */
+export const HEAT_FULL_BRIGHT_COUNT = 25;
 
 export interface HeatCalendarModel {
   /** Number of week columns shown. */
@@ -23,7 +29,7 @@ export interface HeatCalendarModel {
   values: number[][];
   /** Raw valid-update counts in the same [week][day] shape. */
   counts: number[][];
-  /** Count that intensity 1 stands for (rounded back by the component for tooltips). */
+  /** Fixed scale ceiling: 25 valid updates in a day = intensity 1 (brightest). */
   maxCount: number;
   /** Total valid content updates inside the visible grid. */
   total: number;
@@ -85,7 +91,9 @@ export function weeksForWidth(width: number, fallback = HEAT_DEFAULT_WEEKS): num
 /**
  * Builds the weekly grid for HeatCalendar: `weeks` Monday-first columns ending on the week of
  * `endDate`. Days after `endDate` (rest of the current week) get intensity 0 and are hidden by
- * the component itself. Intensities are relative to the busiest visible day (`maxCount`).
+ * the component itself. The intensity scale is ABSOLUTE: `HEAT_FULL_BRIGHT_COUNT` (25) valid
+ * updates in a day = 1 (brightest lime); 0 = darkest empty cell; fewer than 25 updates scale
+ * progressively (count / 25), more than 25 saturate at 1.
  */
 export function buildHeatCalendar(
   days: ActivityDay[],
@@ -98,35 +106,32 @@ export function buildHeatCalendar(
   const map = activityMapOf(days);
   const counts: number[][] = [];
   const values: number[][] = [];
-  let maxCount = 0;
   let total = 0;
   let activeDays = 0;
   let cursor = start;
   for (let w = 0; w < weekCount; w += 1) {
     const cRow: number[] = [];
+    const vRow: number[] = [];
     for (let d = 0; d < 7; d += 1) {
       const key = utcDayKey(cursor);
       const inRange = cursor.getTime() <= end.getTime();
       const count = inRange ? map.get(key) ?? 0 : 0;
       cRow.push(count);
+      vRow.push(count > 0 ? Math.min(1, count / HEAT_FULL_BRIGHT_COUNT) : 0);
       if (inRange) {
         total += count;
         if (count > 0) activeDays += 1;
-        if (count > maxCount) maxCount = count;
       }
       cursor = addUtcDays(cursor, 1);
     }
     counts.push(cRow);
-  }
-  const denom = Math.max(1, maxCount);
-  for (let w = 0; w < weekCount; w += 1) {
-    values.push(counts[w].map((count) => (count > 0 ? count / denom : 0)));
+    values.push(vRow);
   }
   return {
     weeks: weekCount,
     values,
     counts,
-    maxCount: denom,
+    maxCount: HEAT_FULL_BRIGHT_COUNT,
     total,
     activeDays,
     startKey: utcDayKey(start),

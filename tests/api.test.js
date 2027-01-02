@@ -1043,7 +1043,7 @@ test('unknown endpoints, malformed JSON and oversized payloads use the API error
 
 
 // ---------------------------------------------------------------- content-change activity (heatmap)
-test('activity: an open counts as a valid content update only when its content hash changes', async (t) => {
+test('activity: readable content counts only changed hashes; unreadable opens count as fallback', async (t) => {
   const { base } = await makeTestApp(t);
   const created = await req(base, 'POST', '/api/spreadsheets', validLink({ name: 'Heatmap link', locationPath: LINK_OTHER }));
   assert.equal(created.status, 201);
@@ -1051,20 +1051,22 @@ test('activity: an open counts as a valid content update only when its content h
   assert.equal(created.json.contentUpdates, 0);
   assert.equal(created.json.contentHash, null);
 
-  // Open without a fingerprint: counted as an open only, never as a content update.
+  // Open without any readable fingerprint (private/unsupported link): the open itself counts.
   const plain = await req(base, 'POST', `/api/spreadsheets/${id}/open`, {});
   assert.equal(plain.status, 200);
-  assert.equal(plain.json.contentChanged, false);
-  assert.equal(plain.json.activity.valid, false);
+  assert.equal(plain.json.contentChanged, true);
+  assert.equal(plain.json.activity.valid, true);
+  assert.equal(plain.json.activity.hash, null);
   assert.equal(plain.json.item.openCount, 1);
-  assert.equal(plain.json.item.contentUpdates, 0);
+  assert.equal(plain.json.item.contentUpdates, 1);
+  assert.equal(plain.json.item.contentHash, null);
 
   // First fingerprint: content changed (never seen before) -> valid update + open.
   const first = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'hash-v1', contentKind: 'sheet' });
   assert.equal(first.json.contentChanged, true);
   assert.equal(first.json.activity.valid, true);
   assert.equal(first.json.item.openCount, 2);
-  assert.equal(first.json.item.contentUpdates, 1);
+  assert.equal(first.json.item.contentUpdates, 2);
   assert.equal(first.json.item.contentHash, 'hash-v1');
 
   // Same hash again: opening without changing content must NOT count.
@@ -1072,34 +1074,36 @@ test('activity: an open counts as a valid content update only when its content h
   assert.equal(same.json.contentChanged, false);
   assert.equal(same.json.activity.valid, false);
   assert.equal(same.json.item.openCount, 3);
-  assert.equal(same.json.item.contentUpdates, 1);
+  assert.equal(same.json.item.contentUpdates, 2);
 
-  // Malformed hashes are ignored (open still recorded, no update).
+  // Malformed hashes are ignored -> no fingerprint -> the open counts as a fallback update,
+  // and the last readable fingerprint is preserved.
   const bad = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'bad hash!!' });
-  assert.equal(bad.json.contentChanged, false);
+  assert.equal(bad.json.contentChanged, true);
   assert.equal(bad.json.item.openCount, 4);
-  assert.equal(bad.json.item.contentUpdates, 1);
+  assert.equal(bad.json.item.contentUpdates, 3);
+  assert.equal(bad.json.item.contentHash, 'hash-v1');
 
   // New hash: valid update again.
   const second = await req(base, 'POST', `/api/spreadsheets/${id}/open`, { contentHash: 'hash-v2', contentKind: 'sheet' });
   assert.equal(second.json.contentChanged, true);
   assert.equal(second.json.item.openCount, 5);
-  assert.equal(second.json.item.contentUpdates, 2);
+  assert.equal(second.json.item.contentUpdates, 4);
   assert.equal(second.json.item.contentHash, 'hash-v2');
 
-  // GET /api/activity: default range ends today and the day bucket holds exactly 2 valid updates.
+  // GET /api/activity: default range ends today and the day bucket holds 4 counted updates.
   const all = await req(base, 'GET', '/api/activity');
   assert.equal(all.status, 200);
   assert.equal(all.json.to, '2026-12-29');
   assert.equal(all.json.from, '2025-12-29');
   assert.equal(all.json.days.length, 366);
   const today = all.json.days.find((d) => d.date === '2026-12-29');
-  assert.equal(today.count, 2);
+  assert.equal(today.count, 4);
   assert.equal(all.json.days.filter((d) => d.count > 0).length, 1);
   assert.ok(all.json.days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.count >= 0));
 
   const range = await req(base, 'GET', '/api/activity?from=2026-12-29&to=2026-12-29');
-  assert.deepEqual(range.json.days, [{ date: '2026-12-29', count: 2 }]);
+  assert.deepEqual(range.json.days, [{ date: '2026-12-29', count: 4 }]);
 
   // Workspaces are isolated: another workspace sees an empty heatmap.
   const other = await req(base, 'GET', '/api/activity', undefined, { workspace: WS_B });

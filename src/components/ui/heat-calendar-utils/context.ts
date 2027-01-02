@@ -63,7 +63,10 @@ export function useHeatCalendarModel({
   const start = useMemo(() => (end ? addDays(mondayOf(end), -(weeks - 1) * 7) : null), [end, weeks]);
 
   const level = (w: number, d: number) => Math.max(0, Math.min(1, values?.[w]?.[d] ?? 0));
-  const bucket = (v: number) => Math.min(4, Math.floor(v * 5));
+  // 0 = empty/dark; any positive intensity lights at least level 1, then 4 steps up to full
+  // brightness at intensity 1 (25 updates/day by default). Continuous counts below 25 therefore
+  // still show a dimmer color instead of collapsing to the empty bucket.
+  const bucket = (v: number) => (v <= 0 ? 0 : Math.max(1, Math.min(4, Math.ceil(v * 4))));
   const fill = (b: number) => (b === 0 ? EMPTY : `color-mix(in srgb, ${color} ${STEPS[b]}%, transparent)`);
   const count = (v: number) => Math.round(v * maxCount);
   const dateOf = (w: number, d: number) => (start ? addDays(start, w * 7 + d) : null);

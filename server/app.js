@@ -489,6 +489,9 @@ export function createApp(options = {}) {
     const clientHash = cleanHash(clientBody.contentHash ?? clientBody.content_hash);
     const clientKind = typeof clientBody.contentKind === 'string' ? clientBody.contentKind.slice(0, 16) : null;
     const kindOf = (it) => (it.sourceType === 'link' ? 'link' : 'file');
+    // Every open is recorded as activity: a readable fingerprint counts only when its hash
+    // changed; when the content cannot be fingerprinted (private/unsupported link, no disk
+    // access) the open itself counts, so the heatmap still reflects usage.
     const recordContent = async (hash, kind) => {
       const updated = await repo.recordContentUpdate(ws, id, at, hash, kind);
       if (!updated.ok) return updated;
@@ -499,20 +502,7 @@ export function createApp(options = {}) {
         data: {
           item,
           contentChanged: changed,
-          activity: { valid: changed, hash, kind: kind ?? kindOf(item) },
-        },
-      };
-    };
-    const plainOpen = async () => {
-      const updated = await repo.recordOpen(ws, id, at);
-      if (!updated.ok) return updated;
-      if (!updated.data) return { ok: true, data: null };
-      return {
-        ok: true,
-        data: {
-          item: updated.data,
-          contentChanged: false,
-          activity: { valid: false, hash: null, kind: kindOf(updated.data) },
+          activity: { valid: changed, hash: hash ?? null, kind: kind ?? kindOf(item) },
         },
       };
     };
@@ -527,7 +517,7 @@ export function createApp(options = {}) {
         : readOnlineContent
           ? await readOnlineContent(item.locationPath)
           : null;
-      const recorded = fp?.hash ? await recordContent(fp.hash, fp.kind) : await plainOpen();
+      const recorded = await recordContent(fp?.hash ?? null, fp?.kind ?? null);
       if (!recorded.ok) return sendRepoFailure(res, recorded, 'Gagal mencatat pembukaan.');
       if (!recorded.data) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
       return okJson(res, 200, { ok: true, url: recorded.data.item.locationPath, ...recorded.data });
@@ -537,8 +527,7 @@ export function createApp(options = {}) {
     // browser hand it to the OS / copy it, instead of failing with a launcher error. The stored
     // status stays `unchecked` (there is no disk to verify against here).
     if (!verifyLocal) {
-      const fp = clientHash ? { hash: clientHash, kind: clientKind ?? 'file' } : null;
-      const recorded = fp ? await recordContent(fp.hash, fp.kind) : await plainOpen();
+      const recorded = await recordContent(clientHash, clientKind ?? 'file');
       if (!recorded.ok) return sendRepoFailure(res, recorded, 'Gagal mencatat pembukaan.');
       if (!recorded.data) return apiError(res, 404, 'NOT_FOUND', 'Spreadsheet tidak ditemukan.');
       return okJson(res, 200, { ok: true, ...recorded.data, path: item.locationPath, serverOpen: false });
@@ -556,7 +545,7 @@ export function createApp(options = {}) {
 
     // Local disk is readable here: fingerprint the bytes before the file is handed to the OS.
     const fp = readLocalContent ? await readLocalContent(item.name, item.locationPath) : null;
-    const hash = fp?.hash ?? clientHash;
+    const hash = fp?.hash ?? clientHash ?? null;
     const kind = fp?.kind ?? clientKind ?? 'file';
 
     const launched = await launcher.launchFile(item.locationPath);
@@ -565,7 +554,7 @@ export function createApp(options = {}) {
       return apiError(res, 502, 'OPEN_FAILED', launched.message || 'Tidak ada aplikasi default untuk file ini. Salin path lalu buka manual.');
     }
     if (item.locationStatus !== 'ok') await repo.setStatus(ws, id, 'ok', at);
-    const recorded = hash ? await recordContent(hash, kind) : await plainOpen();
+    const recorded = await recordContent(hash, kind);
     if (!recorded.ok) return sendRepoFailure(res, recorded, 'Gagal mencatat pembukaan.');
     return okJson(res, 200, { ok: true, ...recorded.data });
   });

@@ -28,6 +28,7 @@ import {
   utcDayKey,
   weeksForWidth,
   HEAT_DEFAULT_WEEKS,
+  HEAT_FULL_BRIGHT_COUNT,
   HEAT_MAX_WEEKS,
   HEAT_MIN_WEEKS,
 } from '../src/lib/heatmap';
@@ -260,28 +261,41 @@ describe('heat heat-calendar helpers (src/lib/heatmap.ts)', () => {
     // 4 columns ending on the week of Thu 2026-01-15 -> grid starts Mon 2025-12-22.
     expect(model.startKey).toBe('2025-12-22');
     expect(model.endKey).toBe('2026-01-15');
-    expect(model.maxCount).toBe(3);
+    expect(model.maxCount).toBe(HEAT_FULL_BRIGHT_COUNT);
+    expect(HEAT_FULL_BRIGHT_COUNT).toBe(25);
     expect(model.total).toBe(4);
     expect(model.activeDays).toBe(2);
     expect(model.counts[3][0]).toBe(1);
     expect(model.counts[3][3]).toBe(3);
     // Future days of the current week stay empty even if the API sent a count for them.
     expect(model.counts[3][4]).toBe(0);
-    expect(model.values[3][3]).toBe(1);
-    expect(model.values[3][0]).toBeCloseTo(1 / 3);
+    // Absolute scale: 25 updates/day = 1 (full bright); 3 updates = 3/25; 1 update = 1/25.
+    expect(model.values[3][3]).toBeCloseTo(3 / 25);
+    expect(model.values[3][0]).toBeCloseTo(1 / 25);
     expect(model.values[3][4]).toBe(0);
     expect(model.counts.flat().filter((c) => c > 0)).toHaveLength(2);
   });
 
-  it('buildHeatCalendar: all-empty data keeps maxCount at 1 so every tooltip reads 0', () => {
-    const model = buildHeatCalendar([], '2026-01-15', 2);
-    expect(model.maxCount).toBe(1);
-    expect(model.total).toBe(0);
-    expect(model.activeDays).toBe(0);
-    expect(model.values.flat().every((v) => v === 0)).toBe(true);
-    // Round-trip used by the component: Math.round(value * maxCount) === original count.
+  it('buildHeatCalendar: absolute scale 0..25 (25 = full bright, 0 = dark, >25 saturates)', () => {
+    const empty = buildHeatCalendar([], '2026-01-15', 2);
+    expect(empty.maxCount).toBe(25);
+    expect(empty.total).toBe(0);
+    expect(empty.activeDays).toBe(0);
+    expect(empty.values.flat().every((v) => v === 0)).toBe(true);
+
+    // 1 update is dim (1/25), 7 updates = 7/25 (tooltip round-trips to 7), 25 updates = full bright.
+    const light = buildHeatCalendar([{ date: '2026-01-15', count: 1 }], '2026-01-15', 1);
+    expect(light.values[0][3]).toBeCloseTo(1 / 25);
     const busy = buildHeatCalendar([{ date: '2026-01-15', count: 7 }], '2026-01-15', 1);
+    expect(busy.values[0][3]).toBeCloseTo(7 / 25);
     expect(Math.round(busy.values[0][3] * busy.maxCount)).toBe(7);
+    const bright = buildHeatCalendar([{ date: '2026-01-15', count: 25 }], '2026-01-15', 1);
+    expect(bright.values[0][3]).toBe(1);
+    // More than 25 updates stays at full brightness but the day total keeps the real count.
+    const over = buildHeatCalendar([{ date: '2026-01-15', count: 40 }], '2026-01-15', 1);
+    expect(over.values[0][3]).toBe(1);
+    expect(over.maxCount).toBe(25);
+    expect(over.total).toBe(40);
   });
 
   it('heatDayLabel formats UTC day keys in Indonesian short months', () => {

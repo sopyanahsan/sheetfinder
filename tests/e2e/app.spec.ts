@@ -978,10 +978,19 @@ test.describe('SheetFinder', () => {
     expect(changed.contentChanged).toBe(true);
     expect(changed.item.openCount).toBe(3);
     expect(changed.item.contentUpdates).toBe(2);
+    // Open without a readable fingerprint (fallback for private/unsupported links) counts too,
+    // while the last readable hash is kept for future comparisons.
+    const fallback = await (await request.post(`/api/spreadsheets/${id}/open`, { headers: apiHeaders, data: {} })).json();
+    expect(fallback.contentChanged).toBe(true);
+    expect(fallback.activity.valid).toBe(true);
+    expect(fallback.activity.hash).toBeNull();
+    expect(fallback.item.openCount).toBe(4);
+    expect(fallback.item.contentUpdates).toBe(3);
+    expect(fallback.item.contentHash).toBe('e2e-hash-2');
 
     const after = await (await request.get('/api/activity', { headers: apiHeaders })).json();
     const afterToday = after.days.find((d: { date: string; count: number }) => d.date === after.today)?.count ?? 0;
-    expect(afterToday - beforeToday).toBe(2);
+    expect(afterToday - beforeToday).toBe(3);
 
     await gotoSeeded(page);
     await waitForReady(page, 12);
