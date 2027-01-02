@@ -256,11 +256,11 @@ test.describe('SheetFinder', () => {
     expect(desk.fillH).toBeLessThanOrEqual(11.5);
     expect(desk.weeks).toBeLessThanOrEqual(48);
     expect(desk.gridFits).toBe(true);
-    // Liquid ASCII background strip in the file panel: full container width, height = 5% of panel.
+    // Liquid ASCII background strip in the file panel: full container width, height = 15% of panel.
     expect(desk.liquid.canvas).toBe(true);
     expect(desk.liquid.canvasLabel).toBe('Liquid ASCII fluid simulation');
     expect(Math.abs(desk.liquid.w - desk.liquid.panelW)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(desk.liquid.ratio - 5)).toBeLessThanOrEqual(0.4);
+    expect(Math.abs(desk.liquid.ratio - 15)).toBeLessThanOrEqual(0.6);
     expect(desk.liquid.atBottom).toBe(true);
 
     // Mobile: the 3 sections stack vertically with horizontal dividers, no horizontal overflow.

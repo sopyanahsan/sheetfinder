@@ -2673,13 +2673,13 @@ button:disabled {
 }
 
 /* Liquid ASCII background strip inside the light file panel: full container width, height is
-   exactly 5% of the file panel's height (sloshing water drawn in ink glyphs; decorative). */
+   exactly 15% of the file panel's height (sloshing water drawn in ink glyphs; decorative). */
 .file-liquid {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 5%;
+  height: 15%;
   z-index: 2;
   overflow: hidden;
   border-radius: 0 0 30px 30px;
