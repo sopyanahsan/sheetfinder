@@ -34,6 +34,6 @@ describe('EyeTracker (Bencho, MIT)', () => {
     expect(eye?.previousElementSibling).toBe(tabs[1]);
     expect(eye?.nextElementSibling).toBe(tabs[2]);
     expect(container.querySelectorAll('.eyt-ball')).toHaveLength(1);
-    expect(eye).toHaveStyle({ '--eyt-size': '48px' });
+    expect(eye).toHaveStyle({ '--eyt-size': '64px' });
   });
 });

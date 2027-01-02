@@ -290,15 +290,18 @@ test.describe('SheetFinder', () => {
     expect(linkBox && cloudBox && eyeBox).toBeTruthy();
     expect(eyeBox!.x).toBeGreaterThanOrEqual(linkBox!.x + linkBox!.width - 1);
     expect(eyeBox!.x + eyeBox!.width).toBeLessThanOrEqual(cloudBox!.x + 1);
-    expect(Math.round(eyeBox!.width)).toBe(48);
+    expect(Math.round(eyeBox!.width)).toBe(64);
     // The enlarged eye is taller than the tab row (32px) and the pill itself: the pill is
     // sized by the text only (40px) while the ball overflows it vertically.
     const navBox = await nav.boundingBox();
-    expect(eyeBox!.height).toBe(48);
+    expect(eyeBox!.height).toBe(64);
     expect(navBox!.height).toBe(40);
     expect(eyeBox!.height).toBeGreaterThan(navBox!.height);
     expect(eyeBox!.y).toBeLessThan(navBox!.y);
     expect(eyeBox!.y + eyeBox!.height).toBeGreaterThan(navBox!.y + navBox!.height);
+    // A drop shadow lifts the ball above the pill.
+    const ballFilter = await nav.locator('.eyt-ball').evaluate((el) => getComputedStyle(el).filter);
+    expect(ballFilter).toContain('drop-shadow');
     // Horizontally the pill still spans behind the eye.
     expect(eyeBox!.x).toBeGreaterThanOrEqual(navBox!.x);
     expect(eyeBox!.x + eyeBox!.width).toBeLessThanOrEqual(navBox!.x + navBox!.width);

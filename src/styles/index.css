@@ -412,10 +412,11 @@ button:disabled {
 @keyframes pet-caret {
   50% { opacity: 0; }}
 
-/* Nav bar placement: the eye is enlarged (48px) so it is taller than the pill's tab row
+/* Nav bar placement: the eye is enlarged (64px) so it is taller than the pill's tab row
    (32px) and the 40px pill itself; the pill is sized by the text only and stays 40px tall
    while the ball overflows it vertically (pill overflow stays visible, no extra card or
-   background). It rides above the lime indicator, which keeps its liquid spring slide. */
+   background). A drop shadow lifts the ball above the white pill. It rides above the lime
+   indicator, which keeps its liquid spring slide. */
 .nav-pill .eyt {
   position: relative;
   z-index: 2;
@@ -426,6 +427,12 @@ button:disabled {
   overflow: visible;
 }
 
+.nav-pill .eyt-ball {
+  filter:
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.38));
+}
+
 .nav-pill .eyt-say {
   z-index: 4;
   min-height: 28px;
@@ -433,12 +440,18 @@ button:disabled {
   font-size: 11px;
 }
 
-/* Small screens: compact tab padding so the larger 48px eye still fits the pill without
+/* Small screens: compact tab padding so the larger 64px eye still fits the pill without
    horizontal scrolling; the pill stays one enclosing container. */
 @media (max-width: 560px) {
   .nav-pill .nav-tab {
     width: auto !important;
     padding: 0 8px;
+  }
+}
+
+@media (max-width: 340px) {
+  .nav-pill .nav-tab {
+    padding: 0 5px;
   }
 }
 
