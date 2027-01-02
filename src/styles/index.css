@@ -250,21 +250,22 @@ button:disabled {
   justify-self: center;
   width: auto;
   max-width: 100%;
-  height: auto;
-  min-height: 40px;
+  /* The pill is sized by the tab text only (32px tab + 4px padding); the larger eye tracker
+     overflows it vertically while the pill stays the same height. */
+  height: 40px;
   padding: 4px;
   display: flex;
   align-items: center;
   border-radius: 20px;
   background: var(--light);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  overflow: visible;
 }
 
 .nav-indicator {
   position: absolute;
   left: 0;
-  top: 50%;
-  margin-top: -16px;
+  top: 4px;
   height: 32px;
   border-radius: 16px;
   background: var(--lime);
@@ -412,9 +413,9 @@ button:disabled {
   50% { opacity: 0; }}
 
 /* Nav bar placement: the eye is enlarged (48px) so it is taller than the pill's tab row
-   (32px) while the white nav pill still encloses it — the pill grows around the ball and
-   stays one unified container with no extra card or background. It rides above the lime
-   indicator, which keeps its liquid spring slide underneath. */
+   (32px) and the 40px pill itself; the pill is sized by the text only and stays 40px tall
+   while the ball overflows it vertically (pill overflow stays visible, no extra card or
+   background). It rides above the lime indicator, which keeps its liquid spring slide. */
 .nav-pill .eyt {
   position: relative;
   z-index: 2;
@@ -422,6 +423,7 @@ button:disabled {
   height: auto;
   flex: none;
   place-items: center;
+  overflow: visible;
 }
 
 .nav-pill .eyt-say {
@@ -6427,13 +6429,8 @@ button:disabled {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-
-  .nav-pill::-webkit-scrollbar {
-    display: none;
+    /* Keep the larger eye tracker visible above/below the 40px pill (never clip it). */
+    overflow: visible;
   }
 
   .top-utils {

@@ -291,12 +291,17 @@ test.describe('SheetFinder', () => {
     expect(eyeBox!.x).toBeGreaterThanOrEqual(linkBox!.x + linkBox!.width - 1);
     expect(eyeBox!.x + eyeBox!.width).toBeLessThanOrEqual(cloudBox!.x + 1);
     expect(Math.round(eyeBox!.width)).toBe(48);
-    // The enlarged eye is taller than the tab row (32px) and the pill still encloses it.
+    // The enlarged eye is taller than the tab row (32px) and the pill itself: the pill is
+    // sized by the text only (40px) while the ball overflows it vertically.
     const navBox = await nav.boundingBox();
     expect(eyeBox!.height).toBe(48);
-    expect(navBox!.height).toBeGreaterThanOrEqual(eyeBox!.height);
-    expect(eyeBox!.y).toBeGreaterThanOrEqual(navBox!.y - 0.5);
-    expect(eyeBox!.y + eyeBox!.height).toBeLessThanOrEqual(navBox!.y + navBox!.height + 0.5);
+    expect(navBox!.height).toBe(40);
+    expect(eyeBox!.height).toBeGreaterThan(navBox!.height);
+    expect(eyeBox!.y).toBeLessThan(navBox!.y);
+    expect(eyeBox!.y + eyeBox!.height).toBeGreaterThan(navBox!.y + navBox!.height);
+    // Horizontally the pill still spans behind the eye.
+    expect(eyeBox!.x).toBeGreaterThanOrEqual(navBox!.x);
+    expect(eyeBox!.x + eyeBox!.width).toBeLessThanOrEqual(navBox!.x + navBox!.width);
     await expect(nav.getByRole('button', { name: 'Lokal' })).toHaveCount(0);
     await expect(nav.getByRole('button', { name: 'Perlu Dicek' })).toHaveCount(0);
 
