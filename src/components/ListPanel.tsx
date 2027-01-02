@@ -57,6 +57,12 @@ export function ListPanel(props: ListPanelProps) {
 
   return (
     <section className="panel" aria-label={`Daftar ${title}`} aria-busy={showSkeleton}>
+      {/* Backmost background layer: Liquid ASCII water strip (full width, 25% of the panel
+          height), behind the cards/header/fade and non-interactive so it never blocks them. */}
+      <div className="file-liquid" aria-hidden="true">
+        <LiquidAscii cellSize={7} speed={1.1} gravity={-25} fillHeight={0.7} autoWave theme="light" />
+      </div>
+
       {/* Top row: title + count on the left, priority badge filters centered, tools on the right */}
       <div className="panel-top">
         <div className="panel-head">
@@ -216,10 +222,6 @@ export function ListPanel(props: ListPanelProps) {
         </div>
       )}
       {!showSkeleton && !showEmpty && layout === 'list' && <div className="panel-list-fade" aria-hidden="true" />}
-      {/* Liquid ASCII water strip: full container width, height = 15% of the file panel. */}
-      <div className="file-liquid" aria-hidden="true">
-        <LiquidAscii cellSize={7} speed={1.1} gravity={-25} fillHeight={0.7} autoWave theme="light" />
-      </div>
     </section>
   );
 }

@@ -213,6 +213,10 @@ test.describe('SheetFinder', () => {
           atBottom: Math.abs(panelBox.bottom - liquidWrap.bottom) < 1.5,
           canvas: Boolean(liquidCanvas),
           canvasLabel: liquidCanvas?.getAttribute('aria-label'),
+          zIndex: getComputedStyle(document.querySelector('.panel .file-liquid')!).zIndex,
+          bodyZIndex: getComputedStyle(document.querySelector('.panel .panel-body')!).zIndex,
+          topZIndex: getComputedStyle(document.querySelector('.panel .panel-top')!).zIndex,
+          firstChild: document.querySelector('.panel')!.firstElementChild?.classList.contains('file-liquid'),
         },
         boardBorder: getComputedStyle(board).borderTopWidth,
         boardBg: getComputedStyle(board).backgroundColor,
@@ -256,12 +260,16 @@ test.describe('SheetFinder', () => {
     expect(desk.fillH).toBeLessThanOrEqual(11.5);
     expect(desk.weeks).toBeLessThanOrEqual(48);
     expect(desk.gridFits).toBe(true);
-    // Liquid ASCII background strip in the file panel: full container width, height = 15% of panel.
+    // Liquid ASCII background strip: full container width, height = 25% of the panel, and it is
+    // the backmost layer (below panel-body/cards and the header) so it never covers a card.
     expect(desk.liquid.canvas).toBe(true);
     expect(desk.liquid.canvasLabel).toBe('Liquid ASCII fluid simulation');
     expect(Math.abs(desk.liquid.w - desk.liquid.panelW)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(desk.liquid.ratio - 15)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(desk.liquid.ratio - 25)).toBeLessThanOrEqual(0.7);
     expect(desk.liquid.atBottom).toBe(true);
+    expect(desk.liquid.firstChild).toBe(true);
+    expect(Number(desk.liquid.zIndex)).toBeLessThan(Number(desk.liquid.bodyZIndex));
+    expect(Number(desk.liquid.bodyZIndex)).toBeLessThan(Number(desk.liquid.topZIndex));
 
     // Mobile: the 3 sections stack vertically with horizontal dividers, no horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });

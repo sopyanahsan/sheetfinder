@@ -2621,6 +2621,8 @@ button:disabled {
 
 .panel-body {
   position: relative;
+  /* Above the Liquid ASCII background layer (z-index 0), below .panel-list-fade (2). */
+  z-index: 1;
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
@@ -2673,14 +2675,16 @@ button:disabled {
 }
 
 /* Liquid ASCII background strip inside the light file panel: full container width, height is
-   exactly 15% of the file panel's height (sloshing water drawn in ink glyphs; decorative). */
+   25% of the file panel's height. It is the BACKMOST layer (z-index 0, first child of .panel):
+   panel-top (3), panel-body + cards (1) and panel-list-fade (2) all paint above it, so the
+   sloshing ink glyphs never cover a spreadsheet card or control. */
 .file-liquid {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 15%;
-  z-index: 2;
+  height: 25%;
+  z-index: 0;
   overflow: hidden;
   border-radius: 0 0 30px 30px;
   pointer-events: none;
